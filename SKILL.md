@@ -61,6 +61,7 @@ python3 scripts/bookkeep.py --project <Project编号> --issue "${URL}" \
 - **跨会话续做同一需求**：复用同一 issue，中间各轮加 `--keep-open`（Status 设「开发中」、不关闭），并改用 `--add-hours <本次新增>` 累加工时，开始日期取较早者。命令在写入前打印「当前 Xh + 新增 Yh = 目标 Zh」；累加不幂等，中断后改用 `--hours Z` 续跑。最后一轮去掉 `--keep-open`。
 - 工时口径：**人类等价工作量、从宽宁多勿漏**，依据写进 issue；commit 末尾带 `(#N)` 自动关联
 - **issue 是唯一真相源**：字段与任何汇总均为派生视图
+- **可选的防漏提醒**：`python3 scripts/check-unbooked.py` 只读检查提交标题是否带 `(#N)`，默认仅提醒，`--strict` 时返回非 0；Claude Code Stop hook 与 pre-push 的接法见 [references/hooks.md](references/hooks.md)
 
 ## 场景 C：查看与导出（休眠扩展）
 
