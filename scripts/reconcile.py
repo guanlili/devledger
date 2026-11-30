@@ -2,9 +2,9 @@
 """通用字段对账引擎：读回 → diff → 补写 → 循环验证到干净（坑7：以读回为准）。
 
 用法：
-  python3 reconcile.py --project 4 --repo guanlili/xxx --data data/datang-ledger.json           # 对账+修复
-  python3 reconcile.py --project 4 --repo guanlili/xxx --data data/datang-ledger.json --dry-run # 只看差异
-  python3 reconcile.py --project N --repo guanlili/xxx --from-labels                            # 按「轮次:」label 重建轮次字段（坑6善后）
+  python3 reconcile.py --project 4 --repo yourorg/your-repo --data data/your-project-ledger.json           # 对账+修复
+  python3 reconcile.py --project 4 --repo yourorg/your-repo --data data/your-project-ledger.json --dry-run # 只看差异
+  python3 reconcile.py --project N --repo yourorg/your-repo --from-labels                            # 按「轮次:」label 重建轮次字段（坑6善后）
 
 数据文件 data/*.json：[{"number": 123, "title": "...", "fields": {"字段": "值", ...}}, ...]。
 number 是 --repo 下的 issue 编号。旧文件省略 number 时，要求仓库内标题唯一。

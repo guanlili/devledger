@@ -10,6 +10,10 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/); ve
 - 记账的只读查询按限流退避重试，写操作保持单次。验收导出和对账读不到 Project 时给出明确提示；导出自动创建输出目录，不再改动调用方的条目顺序（#35）。
 - `new-project.sh` 创建字段和标签失败时输出真实 stderr；小节后带有其他章节且内容未变时跳过写入（#35）。
 
+### Documentation
+
+- 注入用 issue 模板不再硬编码默认指派人；脚本示例与文档中的真实人名、内部项目名和私有仓库时期的提示已清理。`SKILL.md` 克隆命令统一为 HTTPS，`ROADMAP.md` 阶段标注与当前版本对齐（#36）。
+
 ## [1.5.0] - 2026-11-12
 
 ### Added

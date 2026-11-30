@@ -21,7 +21,7 @@
 
 ## 他人接入（一句话协议）
 
-用户说「克隆 guanlili/devledger 并给我的仓库 X 接入」时：clone → `bash scripts/install.sh`（自检，按提示补 gh 登录/权限）→ 读 SKILL.md 场景 A 执行。Project 建在执行者账号（@me）；克隆 403 = 找管理员加 devledger 仓库协作者。
+用户说「克隆 guanlili/devledger 并给我的仓库 X 接入」时：clone → `bash scripts/install.sh`（自检，按提示补 gh 登录/权限）→ 读 SKILL.md 场景 A 执行。Project 建在执行者账号（@me）。
 
 ## 元信息
 

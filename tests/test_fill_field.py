@@ -9,7 +9,7 @@ ff = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(ff)
 
 ITEMS = [
-    {"title": "a", "url": "u1", "vals": {"来源": "甲方", "需求人": "邢静娴"}},
+    {"title": "a", "url": "u1", "vals": {"来源": "甲方", "需求人": "张三"}},
     {"title": "b", "url": "u2", "vals": {"来源": "甲方", "需求人": ""}},
     {"title": "c", "url": "u3", "vals": {"来源": "内部", "需求人": ""}},
 ]
@@ -17,11 +17,11 @@ ITEMS = [
 
 class TestPlanChanges(unittest.TestCase):
     def test_skip_already_correct(self):
-        todo = ff.plan_changes(ITEMS, "需求人", "邢静娴")
+        todo = ff.plan_changes(ITEMS, "需求人", "张三")
         self.assertEqual([i["title"] for i in todo], ["b", "c"])
 
     def test_where_filter(self):
-        todo = ff.plan_changes(ITEMS, "需求人", "邢静娴", where="来源=甲方")
+        todo = ff.plan_changes(ITEMS, "需求人", "张三", where="来源=甲方")
         self.assertEqual([i["title"] for i in todo], ["b"])
 
     def test_where_numeric_norm(self):

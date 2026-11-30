@@ -79,7 +79,7 @@ python3 scripts/fill-field.py --project <N> --field <字段> --value <值> [--wh
 ## 安装与他人一句话接入
 
 ```bash
-git clone git@github.com:guanlili/devledger.git ~/.agents/skills/devledger
+git clone https://github.com/guanlili/devledger.git ~/.agents/skills/devledger
 bash ~/.agents/skills/devledger/scripts/install.sh   # 幂等自检：就位/gh/权限/openpyxl
 ```
 
@@ -89,4 +89,4 @@ bash ~/.agents/skills/devledger/scripts/install.sh   # 幂等自检：就位/gh/
 
 **小白演示**：`bash scripts/demo.sh`——2 分钟全自动「建沙盒仓库→接入→记 2 条账→导出验收表」，无需 AI 与真实仓库。
 
-他人接入一句话（对其 AI 说）：「克隆 guanlili/devledger 到 ~/.agents/skills/devledger，跑 install.sh，按 SKILL.md 给我的仓库 <owner/repo> 接入项目管理」。Project 建在执行者账号（@me）；克隆 403=需管理员加 devledger 仓库协作者。
+他人接入一句话（对其 AI 说）：「克隆 guanlili/devledger 到 ~/.agents/skills/devledger，跑 install.sh，按 SKILL.md 给我的仓库 <owner/repo> 接入项目管理」。Project 建在执行者账号（@me）。

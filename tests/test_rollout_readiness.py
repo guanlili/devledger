@@ -5,10 +5,63 @@ import unittest
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 SKILL = (ROOT / "SKILL.md").read_text(encoding="utf-8")
+AGENTS = (ROOT / "AGENTS.md").read_text(encoding="utf-8")
+CLAUDE = (ROOT / "CLAUDE.md").read_text(encoding="utf-8")
+README_ZH = (ROOT / "README.zh-CN.md").read_text(encoding="utf-8")
 NP = (ROOT / "scripts" / "new-project.sh").read_text(encoding="utf-8")
 INSTALL = (ROOT / "scripts" / "install.sh").read_text(encoding="utf-8")
 TPL = (ROOT / "assets" / "claude-section.template.md").read_text(encoding="utf-8")
+ISSUE_TPL = (ROOT / "assets" / "issue-template.md").read_text(encoding="utf-8")
 EXPORT = (ROOT / "scripts" / "export-timesheet.py").read_text(encoding="utf-8")
+
+# 仓库已开源：真实人名与内部项目名不得入库。片段拼接书写，避免锁定测试自身命中。
+PRIVATE_NAMES = ("dat" + "ang", "jilin-" + "flex", "energy-" + "platform", "邢" + "静娴")
+
+
+def repo_text_files():
+    for path in sorted(ROOT.rglob("*")):
+        if path.is_file() and not set(path.relative_to(ROOT).parts) & {".git", "__pycache__"}:
+            yield path
+
+
+class TestOpenSourceHygiene(unittest.TestCase):
+    def test_issue_template_has_no_hardcoded_assignee(self):
+        """注入模板不得硬编码作者账号：外部用户接入后 issue 默认指派给的是别人"""
+        self.assertNotIn("assignees", ISSUE_TPL)
+        self.assertNotIn("guanlili", ISSUE_TPL)
+
+    def test_no_private_names_left_in_repo(self):
+        """脚本示例、测试与文档中不残留真实人名和内部项目名"""
+        hits = [str(p.relative_to(ROOT)) for p in repo_text_files()
+                if any(name in p.read_text(encoding="utf-8", errors="ignore") for name in PRIVATE_NAMES)]
+        self.assertEqual(hits, [])
+
+    def test_clone_commands_use_https(self):
+        """克隆命令统一为 HTTPS（与 README / install.sh 一致），SSH 地址他人无权访问"""
+        self.assertIn("git clone https://github.com/guanlili/devledger.git", SKILL)
+        self.assertNotIn("git@github.com:", SKILL)
+
+    def test_no_private_repo_collaborator_hint(self):
+        """仓库已公开：删除「克隆 403 找管理员加协作者」的私有仓库时期文案"""
+        for doc in (SKILL, AGENTS):
+            self.assertNotIn("协作者", doc)
+            self.assertNotIn("403", doc)
+
+    def test_own_docs_use_standard_install_path(self):
+        """本仓库 CLAUDE.md 引用标准安装路径，不再依赖兼容软链 ~/devledger"""
+        self.assertNotIn("~/devledger", CLAUDE)
+        self.assertNotIn("~/devledger", EXPORT)
+
+    def test_readme_explains_ledger_data_is_an_example(self):
+        """路径表说明仓库内只有格式示例；账本真值在本地私有目录（与 SKILL.md 一致）"""
+        row = next(line for line in README_ZH.splitlines() if line.startswith("| `references/data/*.json`"))
+        self.assertIn("example-ledger.json", row)
+        self.assertIn("私有", row)
+
+    def test_roadmap_stage_matches_current_version(self):
+        """ROADMAP 的 Now 阶段标注与 SKILL.md 版本一致"""
+        version = next(line for line in SKILL.splitlines() if "version:" in line).split('"')[1]
+        self.assertIn(f"Now (v{version.rsplit('.', 1)[0]}.x)", (ROOT / "ROADMAP.md").read_text(encoding="utf-8"))
 
 
 class TestRolloutReadiness(unittest.TestCase):
