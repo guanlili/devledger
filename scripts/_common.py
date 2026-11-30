@@ -6,6 +6,17 @@ import json
 import subprocess
 import time
 
+# 看板字段名：6 个自定义字段（new-project.sh 建）加系统字段 Status；交付轮次为休眠扩展。
+# 各脚本一律引用常量，避免手写字面量漂移（与 new-project.sh 的一致性由单测锁定）。
+FIELD_STATUS = "Status"
+FIELD_TYPE = "类型"
+FIELD_SOURCE = "来源"
+FIELD_REQUESTER = "需求人"
+FIELD_HOURS = "工时(h)"
+FIELD_START = "开始"
+FIELD_END = "结束"
+FIELD_ROUND = "交付轮次"
+
 
 def retry_delay(status, headers, error, attempt):
     """返回下一次读取前等待的秒数，None 表示立即返回错误。"""

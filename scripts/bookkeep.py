@@ -8,16 +8,18 @@ import sys
 from datetime import date
 from decimal import Decimal, InvalidOperation
 
-from _common import norm, run
+from _common import (
+    FIELD_END, FIELD_HOURS, FIELD_REQUESTER, FIELD_SOURCE, FIELD_START, FIELD_STATUS, FIELD_TYPE, norm, run,
+)
 
 FIELDS = {
-    "kind": ("类型", "SingleSelect", "name"),
-    "source": ("来源", "SingleSelect", "name"),
-    "requester": ("需求人", "Text", "text"),
-    "hours": ("工时(h)", "Number", "number"),
-    "start": ("开始", "Date", "date"),
-    "end": ("结束", "Date", "date"),
-    "status": ("Status", "SingleSelect", "name"),
+    "kind": (FIELD_TYPE, "SingleSelect", "name"),
+    "source": (FIELD_SOURCE, "SingleSelect", "name"),
+    "requester": (FIELD_REQUESTER, "Text", "text"),
+    "hours": (FIELD_HOURS, "Number", "number"),
+    "start": (FIELD_START, "Date", "date"),
+    "end": (FIELD_END, "Date", "date"),
+    "status": (FIELD_STATUS, "SingleSelect", "name"),
 }
 
 FIELD_SELECTION = "\n".join(
