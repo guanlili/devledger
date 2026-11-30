@@ -15,6 +15,7 @@ import json
 import math
 import sys
 from datetime import date
+from pathlib import Path
 
 QUERY = """
 query($cursor: String) {
@@ -60,7 +61,10 @@ def gh_graphql(query, cursor=None, retries=3):
         rc, out, err = run(["gh", "api", "graphql", "-f", "query=" + q], retries=retries)
     if rc != 0:
         sys.exit(f"gh api graphql 失败：{err[:200]}")
-    return json.loads(out)["data"]["viewer"]["projectV2"]
+    project = json.loads(out)["data"]["viewer"]["projectV2"]
+    if not project:
+        sys.exit("读取 Project 失败，请检查项目编号和访问权限")
+    return project
 
 
 def fetch_items(project_number):
@@ -129,7 +133,7 @@ def build_sheet(rows, project_title, subtitle):
     for cell in ws[header_row]:
         cell.fill, cell.font = header_fill, header_font
         cell.alignment = Alignment(horizontal="center")
-    rows.sort(key=lambda r: (str(r["开始"]), str(r["需求名称"])))
+    rows = sorted(rows, key=lambda r: (str(r["开始"]), str(r["需求名称"])))
     for row in rows:
         append_values(ws, [row[c] for c in columns])
     total = sum(r["工时(h)"] or 0 for r in rows if has_hours(r))
@@ -194,6 +198,7 @@ def main():
         subtitle_parts.append(f"交付轮次：{args.round}")
     subtitle_parts.append("来源：甲方" if args.customer else "来源：全部")
     wb = build_sheet(items, project_title, "　|　".join(subtitle_parts))
+    Path(args.output).parent.mkdir(parents=True, exist_ok=True)
     wb.save(args.output)
     hours = sum(i["工时(h)"] for i in items if has_hours(i))
     missing = [i for i in items if not has_hours(i)]

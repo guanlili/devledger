@@ -1,4 +1,6 @@
 """写入前的定位、分页和仓库文件并发保护。"""
+import contextlib
+import io
 import pathlib
 import runpy
 import unittest
@@ -19,6 +21,17 @@ class TestReconcileTargets(unittest.TestCase):
             resolve([entry], "a/r", issues)
         self.assertEqual(list(resolve([dict(entry, number=2)], "a/r", issues)),
                          ["https://github.com/a/r/issues/2"])
+
+
+class TestReconcileReadProject(unittest.TestCase):
+    def test_missing_project_returns_none_with_hint(self):
+        """projectV2 为 null（编号错误或无权限）时返回 None 并提示，而非 TypeError"""
+        read = RECONCILE["read_project"]
+        reply = Mock(return_value=(0, '{"data":{"viewer":{"projectV2":null}}}', ""))
+        out = io.StringIO()
+        with patch.dict(read.__globals__, {"run": reply}), contextlib.redirect_stdout(out):
+            self.assertIsNone(read(99))
+        self.assertIn("检查项目编号和访问权限", out.getvalue())
 
 
 class TestFillPagination(unittest.TestCase):
@@ -61,3 +74,31 @@ class TestOnboardingWrites(unittest.TestCase):
             self.env["put_file"]("AGENTS.md", "new", "message", "old", "original-sha")
         api.assert_called_once()
         self.assertEqual(api.call_args.args[2]["sha"], "original-sha")
+
+
+class TestMergeSection(unittest.TestCase):
+    SECTION = "## 项目管理（devledger）\nGitHub Project `#13`\n"
+    MARKER = "## 项目管理（devledger"
+
+    def setUp(self):
+        source = (SCRIPTS / "new-project.sh").read_text()
+        block = source[source.index("def merge_section("):source.index("# 用同一次读取")]
+        self.env = {}
+        exec(block, self.env)
+        self.merge = self.env["merge_section"]
+
+    def test_identical_section_with_trailing_content_is_skipped(self):
+        """小节后还有其他 ## 章节且小节内容未变时返回 None，不产生多余写入"""
+        old = "# 说明\n\n" + self.SECTION + "\n## 其他\n保留我\n"
+        self.assertIsNone(self.merge(old, self.SECTION, self.MARKER))
+
+    def test_changed_section_keeps_trailing_content_and_becomes_stable(self):
+        old = "# 说明\n\n## 项目管理（devledger）\nGitHub Project `#12`\n\n## 其他\n保留我\n"
+        merged = self.merge(old, self.SECTION, self.MARKER)
+        self.assertIn("`#13`", merged)
+        self.assertTrue(merged.endswith("## 其他\n保留我\n"))
+        self.assertIsNone(self.merge(merged, self.SECTION, self.MARKER))
+
+
+if __name__ == "__main__":
+    unittest.main()

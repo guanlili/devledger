@@ -4,6 +4,12 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/); ve
 
 ## [Unreleased]
 
+### Fixed
+
+- GitHub 响应解析兼容 `\r\n` 行尾和代理前置的 `Connection established` 响应头，正文不再混入响应头，限流判断取真实响应的状态码（#35）。
+- 记账的只读查询按限流退避重试，写操作保持单次。验收导出和对账读不到 Project 时给出明确提示；导出自动创建输出目录，不再改动调用方的条目顺序（#35）。
+- `new-project.sh` 创建字段和标签失败时输出真实 stderr；小节后带有其他章节且内容未变时跳过写入（#35）。
+
 ## [1.5.0] - 2026-11-12
 
 ### Added

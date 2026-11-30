@@ -45,6 +45,9 @@ def read_project(number):
             print(f"读失败：{err[:120]}", flush=True)
             return None
         proj = json.loads(out)["data"]["viewer"]["projectV2"]
+        if not proj:
+            print(f"读失败：无法读取 Project #{number}，请检查项目编号和访问权限", flush=True)
+            return None
         for n in proj["items"]["nodes"]:
             c = n.get("content")
             if not c or not c.get("url"):
