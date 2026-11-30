@@ -2,6 +2,7 @@
 import ast
 import contextlib
 import io
+import os
 import pathlib
 import runpy
 import subprocess
@@ -22,6 +23,17 @@ def run(*argv):
     return code, out.getvalue()
 
 
+def parse_error(*argv):
+    """只走参数解析：返回 argparse 的退出码与报错文本。"""
+    err = io.StringIO()
+    with patch.object(sys, "argv", ["check-unbooked.py", *argv]), contextlib.redirect_stderr(err):
+        try:
+            NS["main"]()
+        except SystemExit as stop:
+            return stop.code, err.getvalue()
+    return 0, err.getvalue()
+
+
 class Repo:
     """临时 Git 仓库；commits 记录 (短哈希, 标题)。"""
 
@@ -33,13 +45,14 @@ class Repo:
         self.git("config", "user.email", "test@example.test")
         self.commits = []
 
-    def git(self, *args, check=True):
-        return subprocess.run(["git", "-C", self.path, *args], capture_output=True, text=True, check=check)
+    def git(self, *args, check=True, date=None):
+        env = {**os.environ, "GIT_AUTHOR_DATE": date, "GIT_COMMITTER_DATE": date} if date else None
+        return subprocess.run(["git", "-C", self.path, *args], capture_output=True, text=True, check=check, env=env)
 
-    def commit(self, subject):
+    def commit(self, subject, date=None):
         (pathlib.Path(self.path) / "f.txt").write_text(subject + "\n")
         self.git("add", "f.txt")
-        self.git("commit", "-q", "-m", subject)
+        self.git("commit", "-q", "-m", subject, date=date)
         sha = self.git("rev-parse", "--short", "HEAD").stdout.strip()
         self.commits.append((sha, subject))
         return sha
@@ -115,6 +128,42 @@ class TestCheckUnbooked(unittest.TestCase):
         self.assertIn(f"{base}..HEAD", out)
         self.assertNotIn("old commit", out)
 
+    def test_since_limits_by_commit_time(self):
+        """--since 只看该时间之后的提交（按提交时间过滤），之前的未关联提交不翻旧账"""
+        self.repo.commit("fix: old commit without reference", date="2020-01-01T00:00:00")
+        self.repo.commit("feat: recent (#4)", date="2024-01-01T00:00:00")
+        code, out = self.check("--since", "2021-01-01", "--strict")
+        self.assertEqual(code, 0, out)
+        self.assertIn("已检查 1 个提交", out)
+        self.assertIn("自 2021-01-01 以来", out)
+        code, out = self.check("--since", "2019-01-01", "--strict")
+        self.assertEqual(code, 1)
+        self.assertIn("old commit without reference", out)
+
+    def test_since_accepts_relative_expressions(self):
+        self.repo.commit("feat: recent (#2)")
+        code, out = self.check("--since", "2 days ago", "--strict")
+        self.assertEqual(code, 0, out)
+        self.assertIn("已检查 1 个提交", out)
+
+    def test_since_without_matching_commits_is_not_an_error(self):
+        self.repo.commit("feat: a (#1)", date="2020-01-01T00:00:00")
+        code, out = self.check("--since", "tomorrow", "--strict")
+        self.assertEqual(code, 0, out)
+        self.assertIn("范围内没有可检查的提交", out)
+
+    def test_since_and_base_are_mutually_exclusive(self):
+        code, err = parse_error("--repo-dir", self.repo.path, "--base", "HEAD", "--since", "2021-01-01")
+        self.assertEqual(code, 2)
+        self.assertIn("not allowed with argument", err)
+
+    def test_unrecognised_since_expression_is_treated_as_now_by_git(self):
+        """git 的日期解析很宽容：无法识别的词被忽略，等价于「此刻」——范围里没有提交，退出码 0，不崩溃"""
+        self.repo.commit("feat: a (#1)", date="2020-01-01T00:00:00")
+        code, out = self.check("--since", "not a date", "--strict")
+        self.assertEqual(code, 0, out)
+        self.assertIn("范围内没有可检查的提交（自 not a date 以来）", out)
+
     def upstream_label(self):
         return f"尚未推送（origin/{self.repo.git('rev-parse', '--abbrev-ref', 'HEAD').stdout.strip()}..HEAD）"
 
@@ -189,6 +238,8 @@ class TestReadOnly(unittest.TestCase):
 
         with patch.object(NS["subprocess"], "run", spy):
             code, _ = run("--repo-dir", repo.path, "--strict")
+            for extra in (["--since", "2001-01-01"], ["--base", "HEAD~1"], ["--repo-dir", repo.path]):
+                run("--repo-dir", repo.path, *extra)
         self.assertEqual(code, 1)
         self.assertEqual(set(invoked), {"log", "rev-parse"})
         after = repo.git("status", "--porcelain=v1").stdout + repo.git("rev-parse", "HEAD").stdout
@@ -215,6 +266,8 @@ class TestHookDocs(unittest.TestCase):
         self.assertIn("--strict", doc)
         self.assertIn(".git/hooks/pre-push", doc)
         self.assertIn("check-unbooked.py", doc)
+        self.assertIn("--since", doc, "范围说明应列出 --since")
+        self.assertIn("--since", SCRIPT.read_text(encoding="utf-8"), "用法说明应列出 --since")
         skill = (ROOT / "SKILL.md").read_text(encoding="utf-8")
         self.assertIn("](references/hooks.md)", skill)
 
