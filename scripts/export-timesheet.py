@@ -21,8 +21,13 @@ import os as _os
 import sys as _sys
 _sys.path.insert(0, _os.path.dirname(_os.path.abspath(__file__)))
 import _common  # noqa: E402
+from _common import (  # noqa: E402
+    FIELD_END, FIELD_HOURS, FIELD_REQUESTER, FIELD_ROUND, FIELD_SOURCE, FIELD_START, FIELD_STATUS, FIELD_TYPE,
+)
 
-COLUMNS = ["需求名称", "类型", "来源", "需求人", "状态", "工时(h)", "开始", "结束", "交付轮次", "链接"]
+# 「需求名称」「状态」「链接」是导出专有列，其余列名即看板字段名
+COLUMNS = ["需求名称", FIELD_TYPE, FIELD_SOURCE, FIELD_REQUESTER, "状态", FIELD_HOURS,
+           FIELD_START, FIELD_END, FIELD_ROUND, "链接"]
 
 
 def fetch_items(project_number):
@@ -39,7 +44,7 @@ def fetch_items(project_number):
         for field, value in item["fields"].items():
             if value is None:
                 continue
-            if field == "Status":
+            if field == FIELD_STATUS:
                 row["状态"] = value
             elif field in row:
                 row[field] = value
@@ -48,7 +53,7 @@ def fetch_items(project_number):
 
 
 def has_hours(row):
-    value = row.get("工时(h)")
+    value = row.get(FIELD_HOURS)
     return type(value) in (int, float) and math.isfinite(value)
 
 
@@ -60,7 +65,7 @@ def append_values(sheet, values):
 
 
 def build_sheet(rows, project_title, subtitle):
-    columns = [c for c in COLUMNS if c != "交付轮次" or not rows or any(r.get(c) for r in rows)]
+    columns = [c for c in COLUMNS if c != FIELD_ROUND or not rows or any(r.get(c) for r in rows)]
     missing = [row for row in rows if not has_hours(row)]
     from openpyxl import Workbook
     from openpyxl.styles import Alignment, Font, PatternFill
@@ -88,18 +93,18 @@ def build_sheet(rows, project_title, subtitle):
     for cell in ws[header_row]:
         cell.fill, cell.font = header_fill, header_font
         cell.alignment = Alignment(horizontal="center")
-    rows = sorted(rows, key=lambda r: (str(r["开始"]), str(r["需求名称"])))
+    rows = sorted(rows, key=lambda r: (str(r[FIELD_START]), str(r["需求名称"])))
     for row in rows:
         append_values(ws, [row[c] for c in columns])
-    total = sum(r["工时(h)"] or 0 for r in rows if has_hours(r))
-    hours_col = columns.index("工时(h)") + 1
+    total = sum(r[FIELD_HOURS] or 0 for r in rows if has_hours(r))
+    hours_col = columns.index(FIELD_HOURS) + 1
     link_col = columns.index("链接") + 1
     total_label = "已填工时合计" if missing else "合计"
     ws.append([total_label if i == 1 else (total if i == hours_col else "") for i in range(1, len(columns) + 1)])
     ws.cell(row=ws.max_row, column=1).font = Font(bold=True)
     ws.cell(row=ws.max_row, column=hours_col).font = Font(bold=True)
-    widths = {"需求名称": 38, "类型": 8, "来源": 7, "需求人": 10, "状态": 9, "工时(h)": 9,
-              "开始": 12, "结束": 12, "交付轮次": 18, "链接": 44}
+    widths = {"需求名称": 38, FIELD_TYPE: 8, FIELD_SOURCE: 7, FIELD_REQUESTER: 10, "状态": 9, FIELD_HOURS: 9,
+              FIELD_START: 12, FIELD_END: 12, FIELD_ROUND: 18, "链接": 44}
     for i, name in enumerate(columns, 1):
         ws.column_dimensions[get_column_letter(i)].width = widths.get(name, 12)
     for r in range(header_row + 1, ws.max_row):
@@ -109,15 +114,15 @@ def build_sheet(rows, project_title, subtitle):
     ws.freeze_panes = f"A{header_row + 1}"
 
     overview = wb.create_sheet("工时概览")
-    overview.append(["维度", "取值", "工时(h)", "条数"])
+    overview.append(["维度", "取值", FIELD_HOURS, "条数"])
     for cell in overview[1]:
         cell.fill, cell.font = header_fill, header_font
-    for dim in ("类型", "来源", "交付轮次"):
+    for dim in (FIELD_TYPE, FIELD_SOURCE, FIELD_ROUND):
         agg = {}
         for r in rows:
             key = str(r[dim] or "未填")
             hours, count = agg.get(key, (0, 0))
-            agg[key] = (hours + (r["工时(h)"] if has_hours(r) else 0), count + 1)
+            agg[key] = (hours + (r[FIELD_HOURS] if has_hours(r) else 0), count + 1)
         for key, (hours, count) in sorted(agg.items()):
             append_values(overview, [dim, key, hours, count])
     for i, w in enumerate([10, 24, 10, 8], 1):
@@ -144,9 +149,9 @@ def main():
 
     project_title, items = fetch_items(args.project)
     if args.round:
-        items = [i for i in items if str(i["交付轮次"]) == args.round]
+        items = [i for i in items if str(i[FIELD_ROUND]) == args.round]
     if args.customer:
-        items = [i for i in items if i["来源"] == "甲方"]
+        items = [i for i in items if i[FIELD_SOURCE] == "甲方"]
 
     subtitle_parts = []
     if args.round:
@@ -155,11 +160,11 @@ def main():
     wb = build_sheet(items, project_title, "　|　".join(subtitle_parts))
     Path(args.output).parent.mkdir(parents=True, exist_ok=True)
     wb.save(args.output)
-    hours = sum(i["工时(h)"] for i in items if has_hours(i))
+    hours = sum(i[FIELD_HOURS] for i in items if has_hours(i))
     missing = [i for i in items if not has_hours(i)]
     if missing:
         print(f"工时未填：{len(missing)} 条，合计仅包含已填工时。详见工作簿「缺失工时」。", file=sys.stderr)
-    customer_count = sum(1 for i in items if i["来源"] == "甲方")
+    customer_count = sum(1 for i in items if i[FIELD_SOURCE] == "甲方")
     print(f"已导出 {args.output}：{len(items)} 条，合计 {hours}h，其中甲方来源 {customer_count} 条")
 
 

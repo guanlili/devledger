@@ -20,7 +20,7 @@ import os as _os
 import sys as _sys
 _sys.path.insert(0, _os.path.dirname(_os.path.abspath(__file__)))
 import _common  # noqa: E402  （单点维护限流/读取策略）
-from _common import norm, run  # noqa: E402
+from _common import FIELD_ROUND, norm, run  # noqa: E402
 
 
 def read_project(number):
@@ -48,7 +48,7 @@ def expect_from_labels(issues):
     for issue in issues:
         rounds = [label[len("轮次:"):] for label in issue["labels"] if label.startswith("轮次:")]
         if rounds:
-            expect.append({"number": issue["number"], "title": issue["title"], "fields": {"交付轮次": rounds[0]}})
+            expect.append({"number": issue["number"], "title": issue["title"], "fields": {FIELD_ROUND: rounds[0]}})
     return expect
 
 

@@ -11,7 +11,7 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/); ve
 
 ### Changed
 
-- Project 读取统一到 `_common.read_project`：验收导出、对账和批量填字段共用同一分页查询（`fieldValues(first: 30)`）与字段提取，判空和限流退避一致（#37）。
+- Project 读取统一到 `_common.read_project`：验收导出、对账和批量填字段共用同一分页查询（`fieldValues(first: 30)`）与字段提取，判空和限流退避一致。看板字段名以 `_common` 的常量单点维护，记账、导出、对账不再各自手写字面量（#37）。
 - `new-project.sh` 的仓库规范注入逻辑迁入 `scripts/_onboarding.py`（`inject` 子命令），Shell 脚本不再内嵌 Python（#37）。
 - CI 的 ShellCheck 改为阻塞检查（#37）。
 
