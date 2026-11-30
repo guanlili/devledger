@@ -35,6 +35,11 @@ class TestMkFieldDedupHardening(unittest.TestCase):
         self.assertIn("field-create", mkfield_body())
         self.assertIn("for attempt in 1 2 3", mkfield_body())
 
+    def test_create_path_does_not_swallow_stderr(self):
+        """创建失败的真实 stderr 不得被 2>/dev/null 吞掉（行为见 test_onboarding_safety）"""
+        self.assertNotIn("2>/dev/null", mkfield_body())
+        self.assertIn("2>\"${errf}\"", mkfield_body())
+
 
 class TestInjectionDedupMarker(unittest.TestCase):
     def test_claude_section_dedup_uses_header_not_url(self):

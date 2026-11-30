@@ -28,6 +28,30 @@ def retry_delay(status, headers, error, attempt):
     return None
 
 
+def split_response(out):
+    """拆分 gh api --include 输出 → (状态码, 响应头, 正文)。
+
+    兼容 \\r\\n 行尾；代理（HTTPS_PROXY）可能前置一段 `HTTP/1.1 200 Connection established`，
+    以最后一段 HTTP/ 响应头为准，其后全部视为正文。
+    """
+    blocks = out.replace("\r\n", "\n").replace("\r", "\n").split("\n\n")
+    index = 0
+    while index + 1 < len(blocks) and blocks[index].startswith("HTTP/"):
+        index += 1
+    if index == 0:
+        return None, {}, out
+    status_line, *lines = blocks[index - 1].split("\n")
+    headers = {}
+    for line in lines:
+        key, _, value = line.partition(":")
+        headers[key.lower().strip()] = value.strip()
+    try:
+        status = int(status_line.split()[1])
+    except (IndexError, ValueError):
+        status = None
+    return status, headers, "\n\n".join(blocks[index:])
+
+
 def run(args, retries=5, timeout=180, pace=0):
     """读取可按响应退避。写入调用应传 retries=1，失败后读回再决定是否补写。"""
     include = args[:2] == ["gh", "api"] and "--paginate" not in args and "--jq" not in args
@@ -40,12 +64,7 @@ def run(args, retries=5, timeout=180, pace=0):
         except subprocess.TimeoutExpired:
             rc, out, err = 1, "", "timeout"
         if include and out.startswith("HTTP/"):
-            header, _, out = out.partition("\n\n")
-            status_line, *lines = header.splitlines()
-            status = int(status_line.split()[1])
-            for line in lines:
-                key, _, value = line.partition(":")
-                headers[key.lower()] = value.strip()
+            status, headers, out = split_response(out)
         if rc == 0:
             if pace:
                 time.sleep(pace)

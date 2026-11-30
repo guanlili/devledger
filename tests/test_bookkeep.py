@@ -1,4 +1,5 @@
 """用模拟 Project 验证中断续跑、关闭顺序和重复执行。"""
+import json
 import pathlib
 import runpy
 import sys
@@ -7,7 +8,8 @@ from unittest.mock import Mock, patch
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
-complete = runpy.run_path(str(ROOT / "scripts" / "bookkeep.py"))["complete"]
+NS = runpy.run_path(str(ROOT / "scripts" / "bookkeep.py"))
+complete, read_state, gh = NS["complete"], NS["read_state"], NS["gh"]
 ISSUE = ("a", "r", "1")
 URL = "https://github.com/a/r/issues/1"
 EXPECTED = {"hours": "0", "status": "已完成"}
@@ -51,3 +53,30 @@ class TestComplete(unittest.TestCase):
         self.read.return_value = ("CLOSED", {"hours": 0, "status": "已完成"})
         complete(13, ISSUE, URL, EXPECTED)
         self.write.assert_not_called()
+
+
+class TestRetryPolicy(unittest.TestCase):
+    """只读查询走限流退避重试；写操作保持单次，失败后读回再决定是否补写。"""
+
+    OPEN_ISSUE = json.dumps({"data": {
+        "viewer": {"projectV2": {"id": "PVT_board"}},
+        "repository": {"issue": {"state": "OPEN", "projectItems": {
+            "pageInfo": {"hasNextPage": False}, "nodes": []}}},
+    }})
+
+    def test_reads_retry_on_rate_limit_and_writes_do_not(self):
+        run = Mock(return_value=(0, self.OPEN_ISSUE, ""))
+        with patch.dict(read_state.__globals__, {"run": run}):
+            self.assertEqual(read_state(13, ISSUE), ("OPEN", None))
+            self.assertEqual(run.call_args.kwargs["retries"], 5)
+            run.reset_mock()
+            gh(["project", "item-edit", "13", "--owner", "@me", "--url", URL,
+                "--field", "Status", "--value", "已完成"], pace=1)
+            self.assertEqual(run.call_args.kwargs["retries"], 1)
+            run.reset_mock()
+            gh(["issue", "close", URL])
+            self.assertEqual(run.call_args.kwargs["retries"], 1)
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -46,8 +46,9 @@ query($project: Int!, $owner: String!, $repo: String!, $number: Int!, $cursor: S
 """.replace("FIELD_SELECTION", FIELD_SELECTION)
 
 
-def gh(args, *, pace=0):
-    rc, out, err = run(["gh", *args], retries=1, pace=pace)
+def gh(args, *, pace=0, retries=1):
+    """写操作默认不重试，失败后读回再决定是否补写；只读查询传 retries>1 走限流退避。"""
+    rc, out, err = run(["gh", *args], retries=retries, pace=pace)
     if rc:
         raise RuntimeError(err or out or f"gh 退出码 {rc}")
     return out
@@ -59,7 +60,7 @@ def read_state(project, issue):
             "-f", f"owner={owner}", "-f", f"repo={repo}", "-F", f"number={number}"]
     cursor_args = []
     while True:
-        response = json.loads(gh(args + cursor_args))
+        response = json.loads(gh(args + cursor_args, retries=5))
         if response.get("errors"):
             raise RuntimeError(str(response["errors"]))
         data = response["data"]

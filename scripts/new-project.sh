@@ -44,7 +44,7 @@ gql() { # gql '<query>' [额外gh参数...] → stdout 透传 gh 输出；失败
 }
 
 mkfield() { # $1=字段名 $2=类型 $3=选项(可空) → stdout 输出 field id；幂等+重试
-  local id out attempt
+  local id out errf attempt rc
   # 幂等去重走 gql() 带重试直查：裸 gh project field-list 撞次级限流时 stdout 无 JSON，
   # jq 静默空转会被误判「字段不存在」→ 重复创建被拒 → 脚本崩溃（2026-11-09 实测）。
   # 原则：查询失败≠字段不存在——gql 重试耗尽即中止，绝不落入创建分支。
@@ -56,15 +56,20 @@ mkfield() { # $1=字段名 $2=类型 $3=选项(可空) → stdout 输出 field i
     *)    say "字段「${1}」去重拿到非法 id：${id}，中止"; exit 1 ;;
   esac
   for attempt in 1 2 3; do
+    # 失败时带出真实 stderr：静默吞错只会让人看到「创建失败」而不知道原因
+    errf=$(mktemp); rc=0
     if [ -n "${3:-}" ]; then
       out=$(gh project field-create "${PJ_NUM}" --owner "@me" --name "${1}" \
-              --data-type "${2}" --single-select-options "${3}" --format json 2>/dev/null)
+              --data-type "${2}" --single-select-options "${3}" --format json 2>"${errf}") || rc=$?
     else
       out=$(gh project field-create "${PJ_NUM}" --owner "@me" --name "${1}" \
-              --data-type "${2}" --format json 2>/dev/null)
+              --data-type "${2}" --format json 2>"${errf}") || rc=$?
     fi
-    if [ -n "${out}" ]; then jq -r .id <<<"${out}"; sleep "${PACE}"; return 0; fi
-    say "  字段「${1}」创建失败(第${attempt}次)，重试..."
+    if [ "${rc}" -eq 0 ] && [ -n "${out}" ]; then
+      rm -f "${errf}"; jq -r .id <<<"${out}"; sleep "${PACE}"; return 0
+    fi
+    say "  字段「${1}」创建失败(第${attempt}次)：$(tr -d '\n' <"${errf}")"
+    rm -f "${errf}"
     sleep $((attempt * 10))
   done
   say "字段 ${1} 创建失败"; exit 1
@@ -161,10 +166,15 @@ fi
 
 # ---------- 5. 仓库类型 labels ----------
 say "仓库 ${REPO} 建 5 个类型 label"
+LABEL_ERR=$(mktemp)
 for l in "需求:0E8A16" "缺陷:D93F0B" "优化:1D76DB" "交付线:5319E7" "文档:705721"; do
-  gh label create "${l%%:*}" -R "${REPO}" --color "${l##*:}" --force >/dev/null 2>&1 || true
+  # 失败不中断接入，但必须带出真实 stderr（缺标签会让后续建 issue 失败，需要知道原因）
+  if ! gh label create "${l%%:*}" -R "${REPO}" --color "${l##*:}" --force >/dev/null 2>"${LABEL_ERR}"; then
+    say "WARN label「${l%%:*}」未创建/更新：$(tr -d '\n' <"${LABEL_ERR}")"
+  fi
   sleep 1
 done
+rm -f "${LABEL_ERR}"
 
 # ---------- 6. 注入规范（--local=本地占位符替换；否则 API 注入） ----------
 if [ -n "${LOCAL_DIR}" ]; then
@@ -231,7 +241,7 @@ def merge_section(old, sec, marker):
         if nxt >= 0:
             tail = old[nxt:].lstrip("\n")
             old = old[:nxt]
-        if old[idx:].strip() == sec.strip() and not tail:
+        if old[idx:].strip() == sec.strip():
             return None
     base = old[:idx].rstrip() if idx >= 0 else old.rstrip()
     return base + ("\n\n" if base else "") + sec + ("\n" + tail if tail else "\n")
