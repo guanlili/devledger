@@ -69,7 +69,7 @@ bash ~/.agents/skills/devledger/scripts/new-project.sh YOUR_OWNER/YOUR_REPO
 
 **记账与验收**
 
-Agent 在会话收尾时创建或复用 issue，再运行 [`bookkeep.py`](scripts/bookkeep.py)。命令读回看板字段，确认后关闭 issue。中断时用同一 issue URL 和相同参数续跑，命令示例见 [SKILL.md 的场景 B](SKILL.md)。
+Agent 在会话收尾时创建或复用 issue，再运行 [`bookkeep.py`](scripts/bookkeep.py)。命令读回看板字段，确认后关闭 issue。中断时用同一 issue URL 和相同参数续跑；跨会话续做同一需求时，中间各轮加 `--keep-open` 保持 issue 打开，并用 `--add-hours` 累加工时。命令示例见 [SKILL.md 的场景 B](SKILL.md)。
 
 ```bash
 python3 ~/.agents/skills/devledger/scripts/export-timesheet.py --project 123 --customer

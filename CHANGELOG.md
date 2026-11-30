@@ -4,6 +4,10 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/); ve
 
 ## [Unreleased]
 
+### Added
+
+- `bookkeep.py` 支持阶段性记账：`--keep-open` 把 Status 设为「开发中」且不关闭 issue；`--add-hours` 在看板现有工时上累加，开始日期取较早者，并在写入前打印目标工时与续跑提示（#38）。
+
 ### Changed
 
 - Project 读取统一到 `_common.read_project`：验收导出、对账和批量填字段共用同一分页查询（`fieldValues(first: 30)`）与字段提取，判空和限流退避一致（#37）。

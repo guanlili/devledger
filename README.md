@@ -61,7 +61,7 @@ Rerunning onboarding uses the recorded Project number and preserves its Status o
 
 **Record work and export**
 
-At session end, the agent creates or reuses an issue and runs [`bookkeep.py`](scripts/bookkeep.py). It reads back the Project fields before closing the issue. After an interruption, rerun with the same issue URL and arguments. See [scenario B in SKILL.md](SKILL.md).
+At session end, the agent creates or reuses an issue and runs [`bookkeep.py`](scripts/bookkeep.py). It reads back the Project fields before closing the issue. After an interruption, rerun with the same issue URL and arguments. When the same issue spans several sessions, pass `--keep-open` on the intermediate rounds and add hours with `--add-hours`. See [scenario B in SKILL.md](SKILL.md).
 
 ```bash
 python3 ~/.agents/skills/devledger/scripts/export-timesheet.py --project 123 --customer
