@@ -100,3 +100,4 @@ cat <<EOF
 
 这就是 devledger 的全部：接入一条命令、记账一段 issue、验收一张表。
 下一步：对你的真实仓库跑 scripts/new-project.sh <owner/repo>
+EOF

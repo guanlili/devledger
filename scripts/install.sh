@@ -48,3 +48,4 @@ cat <<EOF
    立即看效果：bash ${DEST}/scripts/demo.sh        # 2 分钟全自动演示
    接入仓库：  bash ${DEST}/scripts/new-project.sh <owner/repo>
    网络超时：  配置 HTTPS_PROXY 指向你的本地代理后重试
+EOF
