@@ -89,7 +89,7 @@ python3 ~/.agents/skills/devledger/scripts/export-timesheet.py --project 123 --c
 | `scripts/install.sh` | 幂等安装自检 |
 | `references/pitfalls.md` | 实测避坑指南（执行 API 前必读） |
 | `references/methodology.md` | 方法论：原则/数据模型/原生取舍/历史迁移 |
-| `references/data/*.json` | 各项目账本真值（reconcile 用） |
+| `references/data/*.json` | 账本格式示例（`example-ledger.json`，reconcile 用）；各项目账本真值存于本地私有目录，不入库 |
 
 ## 已接入项目
 

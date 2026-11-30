@@ -2,10 +2,10 @@
 """验收汇总导出：从 GitHub Project 拉取条目生成交付级 xlsx（通用，任意项目）。
 
 用法：
-  python3 ~/devledger/scripts/export-timesheet.py                                # 全部条目（--project 必填）
-  python3 ~/devledger/scripts/export-timesheet.py --round <轮次名>     # 按交付轮次
-  python3 ~/devledger/scripts/export-timesheet.py --customer                     # 只导「来源=甲方」
-  python3 ~/devledger/scripts/export-timesheet.py -o 交付/验收汇总.xlsx
+  python3 ~/.agents/skills/devledger/scripts/export-timesheet.py                                # 全部条目（--project 必填）
+  python3 ~/.agents/skills/devledger/scripts/export-timesheet.py --round <轮次名>     # 按交付轮次
+  python3 ~/.agents/skills/devledger/scripts/export-timesheet.py --customer                     # 只导「来源=甲方」
+  python3 ~/.agents/skills/devledger/scripts/export-timesheet.py -o 交付/验收汇总.xlsx
 
 说明：数据经 gh api graphql 直查 ProjectV2（gh project item-list 会损坏
 中文自定义字段名的编码，勿用）。依赖：gh 已登录、系统 python3 + openpyxl。

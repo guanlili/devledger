@@ -2,9 +2,9 @@
 """通用批量字段填充：读回 → 比对 → 只改差异 → 复检循环（坑7「以读回为准」内置）。
 
 用法：
-  python3 fill-field.py --project 4 --field 需求人 --value 邢静娴                     # 全部条目
-  python3 fill-field.py --project 4 --field 需求人 --value 邢静娴 --where 来源=甲方     # 仅来源=甲方
-  python3 fill-field.py --project 4 --field 需求人 --value 邢静娴 --dry-run           # 只看将改哪些
+  python3 fill-field.py --project 4 --field 需求人 --value 张三                     # 全部条目
+  python3 fill-field.py --project 4 --field 需求人 --value 张三 --where 来源=甲方     # 仅来源=甲方
+  python3 fill-field.py --project 4 --field 需求人 --value 张三 --dry-run           # 只看将改哪些
 
 说明：--value 通吃字段类型（select/number/date/text 实测均有效）；已正确的条目自动跳过（幂等可重跑）；
 限流自动退避，跑不完直接重跑本命令只补差异。
