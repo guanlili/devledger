@@ -15,43 +15,16 @@ import sys
 import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from _common import gql, norm, run
-
-ITEMS_Q = '''query($cursor: String) { viewer { projectV2(number: %d) { items(first: 100, after: $cursor) {
-  pageInfo { hasNextPage endCursor }
-  nodes {
-    content { ... on Issue { number title url } }
-    fieldValues(first: 20) { nodes {
-      ... on ProjectV2ItemFieldTextValue { text field { ... on ProjectV2FieldCommon { name } } }
-      ... on ProjectV2ItemFieldNumberValue { number field { ... on ProjectV2FieldCommon { name } } }
-      ... on ProjectV2ItemFieldDateValue { date field { ... on ProjectV2FieldCommon { name } } }
-      ... on ProjectV2ItemFieldSingleSelectValue { name field { ... on ProjectV2FieldCommon { name } } }
-    } }
-  }
-} } } }'''
+import _common
+from _common import norm, run
 
 
 def read_items(project):
-    items, cursor = [], None
-    while True:
-        data = gql(ITEMS_Q % project, cursor=cursor)
-        project_data = (data or {}).get("viewer", {}).get("projectV2")
-        if not project_data:
-            sys.exit("读取 Project 失败，请检查项目编号和访问权限")
-        page = project_data["items"]
-        for node in page["nodes"]:
-            content = node.get("content") or {}
-            if not content.get("url"):
-                continue
-            vals = {}
-            for value in node["fieldValues"]["nodes"]:
-                field = (value.get("field") or {}).get("name")
-                if field and field not in vals:
-                    vals[field] = value.get("text", value.get("name", value.get("number", value.get("date"))))
-            items.append({"title": content["title"], "url": content["url"], "vals": vals})
-        if not page["pageInfo"]["hasNextPage"]:
-            return items
-        cursor = page["pageInfo"]["endCursor"]
+    try:
+        project_data = _common.read_project(project)
+    except RuntimeError as exc:
+        sys.exit(str(exc))
+    return [{"title": item["title"], "url": item["url"], "vals": item["fields"]} for item in project_data["items"]]
 
 
 def plan_changes(items, field, value, where=None):

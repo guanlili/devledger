@@ -41,20 +41,10 @@ class TestMkFieldDedupHardening(unittest.TestCase):
         self.assertIn("2>\"${errf}\"", mkfield_body())
 
 
-class TestInjectionDedupMarker(unittest.TestCase):
-    def test_claude_section_dedup_uses_header_not_url(self):
-        """CLAUDE.md 注入幂等标记必须用小节标题；v1.2.1 模板正文已不含 Project URL，
-        用 URL 判断会导致重跑时重复追加小节（2026-11-09 实测重复 2 份）"""
-        self.assertIn('marker = "## 项目管理（devledger', SCRIPT)
-        self.assertNotIn("if url in old", SCRIPT)
-
-    def test_put_file_equality_not_substring(self):
-        """put_file 一致性判断必须整串相等；子串包含会把「去重后的新内容恰好是旧文件前缀」
-        误判为已存在（2026-11-09 实测：CLAUDE.md 重复小节因此修不掉）"""
-        self.assertNotIn("content.strip() in base64", SCRIPT)
-        self.assertIn("content.strip() ==", SCRIPT)
-
-    def test_section_replace_preserves_trailing_content(self):
-        """小节替换必须截止到下一个顶级标题，不得吃掉用户在小节后追加的内容"""
-        self.assertIn('old.find("\\n## ", idx + len(marker))', SCRIPT)
-        self.assertIn("tail = old[nxt:].lstrip", SCRIPT)
+class TestInjectionLivesInOnboardingModule(unittest.TestCase):
+    def test_shell_script_has_no_embedded_python(self):
+        """注入逻辑住在 scripts/_onboarding.py，可被单测直接 import；Shell 只负责调用"""
+        self.assertNotIn("<<'PY", SCRIPT)
+        self.assertNotIn("def merge_section", SCRIPT)
+        self.assertIn('"${PM_DIR}/scripts/_onboarding.py" inject "${REPO}" "${PJ_NUM}" "${PJ_URL}" '
+                      '"${TITLE}" "${PM_DIR}"', SCRIPT)

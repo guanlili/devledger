@@ -19,7 +19,7 @@ Nothing to build — infrastructure is complete. The task is visibility: awesome
 
 | Signal | Unlocks |
 |---|---|
-| Real usage feedback | Effect screenshots, social preview, ShellCheck → blocking, release automation |
+| Real usage feedback | Effect screenshots, social preview, release automation |
 | A second maintainer | Governance upgrade (CODEOWNERS, review rotation) |
 | "How do I aggregate projects?" | Multi-project export (`--project` multi-value) |
 | A second round-based customer | Revive delivery-rounds / acceptance mode (tools are dormant, not deleted) |

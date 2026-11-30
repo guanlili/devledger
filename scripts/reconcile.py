@@ -15,63 +15,21 @@ import json
 import sys
 import time
 
-Q = """query($cursor: String) { viewer { projectV2(number: %d) { items(first: 100, after: $cursor) {
-  pageInfo { hasNextPage endCursor }
-  nodes { content { ... on Issue { number title url } }
-    fieldValues(first: 30) { nodes {
-      ... on ProjectV2ItemFieldNumberValue { number field { ... on ProjectV2FieldCommon { name } } }
-      ... on ProjectV2ItemFieldDateValue { date field { ... on ProjectV2FieldCommon { name } } }
-      ... on ProjectV2ItemFieldSingleSelectValue { name field { ... on ProjectV2FieldCommon { name } } }
-      ... on ProjectV2ItemFieldTextValue { text field { ... on ProjectV2FieldCommon { name } } }
-    } } }
-} } } } """
-
 
 import os as _os
 import sys as _sys
 _sys.path.insert(0, _os.path.dirname(_os.path.abspath(__file__)))
-from _common import norm, run  # noqa: E402  （单点维护限流/归一策略）
+import _common  # noqa: E402  （单点维护限流/读取策略）
+from _common import norm, run  # noqa: E402
 
 
 def read_project(number):
-    """GraphQL 读回全部条目及字段值：{url: vals}。"""
-    items, cursor = {}, None
-    while True:
-        args = ["gh", "api", "graphql", "-f", f"query={Q % number}"]
-        if cursor:
-            args += ["-f", f"cursor={cursor}"]
-        rc, out, err = run(args)
-        if rc != 0:
-            print(f"读失败：{err[:120]}", flush=True)
-            return None
-        proj = json.loads(out)["data"]["viewer"]["projectV2"]
-        if not proj:
-            print(f"读失败：无法读取 Project #{number}，请检查项目编号和访问权限", flush=True)
-            return None
-        for n in proj["items"]["nodes"]:
-            c = n.get("content")
-            if not c or not c.get("url"):
-                continue
-            vals = {}
-            for v in n["fieldValues"]["nodes"]:
-                fn = (v.get("field") or {}).get("name")
-                if fn == "Status":
-                    vals["Status"] = v.get("name")
-                elif fn in ("类型", "来源", "交付轮次"):
-                    vals[fn] = v.get("name")
-                elif fn == "工时(h)":
-                    num = v.get("number")
-                    vals["工时(h)"] = str(int(num)) if num is not None and float(num).is_integer() else (str(num) if num is not None else None)
-                elif fn == "需求人":
-                    vals["需求人"] = v.get("text")
-                elif fn == "开始":
-                    vals["开始"] = v.get("date")
-                elif fn == "结束":
-                    vals["结束"] = v.get("date")
-            items[c["url"]] = vals
-        if not proj["items"]["pageInfo"]["hasNextPage"]:
-            return items
-        cursor = proj["items"]["pageInfo"]["endCursor"]
+    """GraphQL 读回全部条目及字段值：{url: {字段名: 值}}。读失败返回 None，由主流程报告未完成。"""
+    try:
+        return {item["url"]: item["fields"] for item in _common.read_project(number)["items"]}
+    except RuntimeError as exc:
+        print(f"读失败：{exc}", flush=True)
+        return None
 
 
 def read_repo_issues(repo):
