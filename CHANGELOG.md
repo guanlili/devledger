@@ -4,8 +4,15 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/); ve
 
 ## [Unreleased]
 
+### Changed
+
+- Project 读取统一到 `_common.read_project`：验收导出、对账和批量填字段共用同一分页查询（`fieldValues(first: 30)`）与字段提取，判空和限流退避一致（#37）。
+- `new-project.sh` 的仓库规范注入逻辑迁入 `scripts/_onboarding.py`（`inject` 子命令），Shell 脚本不再内嵌 Python（#37）。
+- CI 的 ShellCheck 改为阻塞检查（#37）。
+
 ### Fixed
 
+- `demo.sh` 与 `install.sh` 末尾的 here-document 补上结束标记。此前 ShellCheck 一直对其报 error，只是被非阻塞配置显示为通过；`bash -n` 不检查这种情况（#37）。
 - GitHub 响应解析兼容 `\r\n` 行尾和代理前置的 `Connection established` 响应头，正文不再混入响应头，限流判断取真实响应的状态码（#35）。
 - 记账的只读查询按限流退避重试，写操作保持单次。验收导出和对账读不到 Project 时给出明确提示；导出自动创建输出目录，不再改动调用方的条目顺序（#35）。
 - `new-project.sh` 创建字段和标签失败时输出真实 stderr；小节后带有其他章节且内容未变时跳过写入（#35）。

@@ -13,6 +13,9 @@ spec = importlib.util.spec_from_file_location("et", ROOT / "scripts" / "export-t
 et = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(et)
 ORIGINAL_COLUMNS = list(et.COLUMNS)
+sys.path.insert(0, str(ROOT / "scripts"))
+import _common  # noqa: E402
+from _gh_fixtures import node, page  # noqa: E402
 
 
 def make_row(**kw):
@@ -63,10 +66,24 @@ class TestExportValidation(unittest.TestCase):
 class TestExportRobustness(unittest.TestCase):
     def test_missing_project_exits_with_hint(self):
         """projectV2 为 null（编号错误或无权限）时给出明确提示，而非 TypeError"""
-        reply = Mock(return_value=(0, '{"data":{"viewer":{"projectV2":null}}}', ""))
-        with patch.dict(et.gh_graphql.__globals__, {"run": reply}):
+        reply = Mock(return_value=(0, page(False, None, [], title=None), ""))
+        with patch.object(_common, "run", reply):
             with self.assertRaisesRegex(SystemExit, "检查项目编号和访问权限"):
                 et.fetch_items(99)
+
+    def test_rows_come_from_shared_project_read(self):
+        """条目行由 _common.read_project 的类型化字段拼出；Status 取看板值，无 URL 的条目跳过"""
+        item = node(7, Status={"name": "开发中"}, 类型={"name": "需求"},
+                    **{"工时(h)": {"number": 2.5}, "开始": {"date": "2026-11-30"}})
+        draft = {"content": None, "fieldValues": {"nodes": []}}
+        reply = Mock(return_value=(0, page(False, None, [item, draft]), ""))
+        with patch.object(_common, "run", reply):
+            title, rows = et.fetch_items(13)
+        self.assertEqual(title, "看板")
+        self.assertEqual(len(rows), 1)
+        self.assertEqual([rows[0][c] for c in ("需求名称", "状态", "类型", "工时(h)", "开始")],
+                         ["issue 7", "开发中", "需求", 2.5, "2026-11-30"])
+        self.assertEqual(reply.call_args.kwargs["retries"], 5)
 
     def test_output_parent_directory_is_created(self):
         """-o 指向不存在的父目录时自动创建并成功导出"""

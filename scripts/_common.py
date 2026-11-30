@@ -1,4 +1,4 @@
-"""共享工具：限流感知的 gh 调用、GraphQL 封装与值归一（scripts/ 内各脚本公用）。
+"""共享工具：限流感知的 gh 调用、Project 分页读取与值归一（scripts/ 内各脚本公用）。
 
 读操作根据限流响应退避，写操作失败后由调用方读回。
 """
@@ -76,18 +76,52 @@ def run(args, retries=5, timeout=180, pace=0):
     return 1, "", "重试次数必须大于 0"
 
 
-def gql(query, retries=5, *, cursor=None):
-    """GraphQL 查询 → 解析后的 data；失败返回 None（内部自动退避）。"""
-    args = ["gh", "api", "graphql", "-f", "query=" + query]
-    if cursor is not None:
-        args += ["-f", f"cursor={cursor}"]
-    rc, out, _ = run(args, retries=retries)
-    if rc != 0:
-        return None
-    try:
-        return json.loads(out)["data"]
-    except Exception:
-        return None
+# fieldValues 取 30：条目带 6 个自定义字段加 Title 等系统字段，first: 20 会静默截断
+PROJECT_ITEMS_QUERY = """query($cursor: String) { viewer { projectV2(number: %d) { title items(first: 100, after: $cursor) {
+  pageInfo { hasNextPage endCursor }
+  nodes { content { ... on Issue { number title url state } }
+    fieldValues(first: 30) { nodes {
+      ... on ProjectV2ItemFieldTextValue { text field { ... on ProjectV2FieldCommon { name } } }
+      ... on ProjectV2ItemFieldNumberValue { number field { ... on ProjectV2FieldCommon { name } } }
+      ... on ProjectV2ItemFieldDateValue { date field { ... on ProjectV2FieldCommon { name } } }
+      ... on ProjectV2ItemFieldSingleSelectValue { name field { ... on ProjectV2FieldCommon { name } } }
+    } } }
+} } } }"""
+
+
+def read_project(number, retries=5):
+    """GraphQL 分页读取用户级 Project 的全部 issue 条目（export / reconcile / fill-field 共用）。
+
+    返回 {"title": 项目名, "items": [{"number", "title", "url", "state", "fields": {字段名: 值}}]}，
+    只含带 URL 的条目。读取失败或 Project 不存在时抛 RuntimeError，原因可直接展示给用户。
+    """
+    items, cursor = [], None
+    while True:
+        args = ["gh", "api", "graphql", "-f", f"query={PROJECT_ITEMS_QUERY % number}"]
+        if cursor:
+            args += ["-f", f"cursor={cursor}"]
+        rc, out, err = run(args, retries=retries)
+        if rc != 0:
+            raise RuntimeError(f"gh api graphql 失败：{err[:200]}")
+        try:
+            project = json.loads(out)["data"]["viewer"]["projectV2"]
+            page = project["items"]
+        except (KeyError, TypeError, ValueError):
+            raise RuntimeError(f"读取 Project #{number} 失败，请检查项目编号和访问权限") from None
+        for node in page["nodes"]:
+            content = node.get("content") or {}
+            if not content.get("url"):
+                continue
+            fields = {}
+            for value in (node.get("fieldValues") or {}).get("nodes", []):
+                name = (value.get("field") or {}).get("name")
+                if name and name not in fields:
+                    fields[name] = value.get("text", value.get("name", value.get("number", value.get("date"))))
+            items.append({"number": content.get("number"), "title": content.get("title", ""),
+                          "url": content["url"], "state": content.get("state"), "fields": fields})
+        if not page["pageInfo"]["hasNextPage"]:
+            return {"title": project["title"], "items": items}
+        cursor = page["pageInfo"]["endCursor"]
 
 
 def norm(v):

@@ -21,10 +21,9 @@ jobs:
         run: |
           for s in scripts/*.sh; do bash -n "$s"; done
           python3 -m py_compile scripts/*.py
-      - name: ShellCheck (non-blocking, Linux only)
+      - name: ShellCheck (Linux only)
         if: runner.os == 'Linux'
         run: sudo apt-get install -y shellcheck >/dev/null && shellcheck --severity=error scripts/*.sh
-        continue-on-error: true
       - name: Unit tests
         run: python3 -m unittest discover -s tests -p 'test_*.py' -v
       - name: Ledger format check

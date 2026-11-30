@@ -80,8 +80,9 @@ class TestRolloutReadiness(unittest.TestCase):
 
     def test_new_project_injects_agents_md(self):
         """new-project.sh 必须注入 AGENTS.md（Codex 等读 AGENTS.md 的工具才不是盲区）"""
-        self.assertIn("agents-section.template.md", NP)
-        self.assertIn("AGENTS.md", NP)
+        onboarding = (ROOT / "scripts" / "_onboarding.py").read_text(encoding="utf-8")
+        self.assertIn("agents-section.template.md", onboarding)
+        self.assertIn('"${PM_DIR}/scripts/_onboarding.py" inject', NP)
 
     def test_install_creates_compat_symlink(self):
         """install.sh 建兼容软链 ~/devledger → 标准路径（历史文档与已注入正文仍引用它）"""

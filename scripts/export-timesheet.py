@@ -11,85 +11,40 @@
 中文自定义字段名的编码，勿用）。依赖：gh 已登录、系统 python3 + openpyxl。
 """
 import argparse
-import json
 import math
 import sys
 from datetime import date
 from pathlib import Path
 
-QUERY = """
-query($cursor: String) {
-  viewer {
-    projectV2(number: %d) {
-      title
-      items(first: 100, after: $cursor) {
-        pageInfo { hasNextPage endCursor }
-        nodes {
-          content {
-            ... on Issue { number title url state }
-          }
-          fieldValues(first: 30) {
-            nodes {
-              ... on ProjectV2ItemFieldTextValue { text field { ... on ProjectV2FieldCommon { name } } }
-              ... on ProjectV2ItemFieldNumberValue { number field { ... on ProjectV2FieldCommon { name } } }
-              ... on ProjectV2ItemFieldDateValue { date field { ... on ProjectV2FieldCommon { name } } }
-              ... on ProjectV2ItemFieldSingleSelectValue { name field { ... on ProjectV2FieldCommon { name } } }
-            }
-          }
-        }
-      }
-    }
-  }
-}
-""" 
-
-COLUMNS = ["需求名称", "类型", "来源", "需求人", "状态", "工时(h)", "开始", "结束", "交付轮次", "链接"]
-
 
 import os as _os
 import sys as _sys
 _sys.path.insert(0, _os.path.dirname(_os.path.abspath(__file__)))
-from _common import run  # noqa: E402
+import _common  # noqa: E402
 
-def gh_graphql(query, cursor=None, retries=3):
-    """GraphQL 分页读 Project（限流退避见 _common）。"""
-    q = query.strip()
-    if cursor:
-        # cursor 经 -f 传参
-        rc, out, err = run(["gh", "api", "graphql", "-f", "query=" + q, "-f", f"cursor={cursor}"], retries=retries)
-    else:
-        rc, out, err = run(["gh", "api", "graphql", "-f", "query=" + q], retries=retries)
-    if rc != 0:
-        sys.exit(f"gh api graphql 失败：{err[:200]}")
-    project = json.loads(out)["data"]["viewer"]["projectV2"]
-    if not project:
-        sys.exit("读取 Project 失败，请检查项目编号和访问权限")
-    return project
+COLUMNS = ["需求名称", "类型", "来源", "需求人", "状态", "工时(h)", "开始", "结束", "交付轮次", "链接"]
 
 
 def fetch_items(project_number):
-    items, cursor = [], None
-    while True:
-        project = gh_graphql(QUERY % project_number, cursor)
-        page = project["items"]
-        for node in page["nodes"]:
-            content = node.get("content") or {}
-            if not content.get("url"):
+    try:
+        project = _common.read_project(project_number)
+    except RuntimeError as exc:
+        sys.exit(str(exc))
+    items = []
+    for item in project["items"]:
+        row = {name: "" for name in COLUMNS}
+        row["需求名称"] = item["title"]
+        row["链接"] = item["url"]
+        row["状态"] = "已完成" if item["state"] == "CLOSED" else "进行中"
+        for field, value in item["fields"].items():
+            if value is None:
                 continue
-            row = {name: "" for name in COLUMNS}
-            row["需求名称"] = content.get("title", "")
-            row["链接"] = content.get("url", "")
-            row["状态"] = "已完成" if content.get("state") == "CLOSED" else "进行中"
-            for value in (node.get("fieldValues") or {}).get("nodes", []):
-                field = (value.get("field") or {}).get("name")
-                if field == "Status":
-                    row["状态"] = value.get("name", row["状态"])
-                elif field in row:
-                    row[field] = value.get("number", value.get("date", value.get("name", value.get("text", ""))))
-            items.append(row)
-        if not page["pageInfo"]["hasNextPage"]:
-            return project["title"], items
-        cursor = page["pageInfo"]["endCursor"]
+            if field == "Status":
+                row["状态"] = value
+            elif field in row:
+                row[field] = value
+        items.append(row)
+    return project["title"], items
 
 
 def has_hours(row):

@@ -1,4 +1,5 @@
-"""实际执行本地接入，GitHub 请求使用可审查的替身。"""
+"""实际执行接入（本地激活与 API 注入），GitHub 请求使用可审查的替身。"""
+import json
 import os
 import pathlib
 import shutil
@@ -15,20 +16,62 @@ HEALTHY_CASES = """  *'projectV2(number: 13) { id url }'*) echo '{"id":"PVT_exis
   'label create '*) ;;
   *) exit 1 ;;"""
 
+# 内存版 gh：graphql 与 label 走固定应答；Contents API 读写 TEST_GH_STORE，PUT 记入 TEST_GH_PUTS
+FAKE_GH_PY = r'''#!/usr/bin/env python3
+import base64, hashlib, json, os, sys, urllib.parse
+args = sys.argv[1:]
+with open(os.environ["TEST_GH_LOG"], "a") as log:
+    log.write(json.dumps(args, ensure_ascii=False) + "\n")
+if args[:2] == ["api", "graphql"]:
+    query = args[args.index("-f") + 1]
+    if "projectV2(number: 13) { id url }" in query:
+        print('{"id":"PVT_existing","url":"https://github.com/users/a/projects/13"}')  # 已按脚本的 --jq 求值
+    elif "fields(first: 50)" in query:
+        print("PVT_field")
+    elif 'field(name: "Status")' in query:
+        print("true")
+    else:
+        sys.exit("unexpected graphql query: " + query)
+elif args[0] == "label":
+    pass
+elif args[:1] == ["api"] and args[1].startswith("repos/a/r/contents/"):
+    store_file = os.environ["TEST_GH_STORE"]
+    store = json.load(open(store_file)) if os.path.exists(store_file) else {}
+    name = urllib.parse.unquote(args[1][len("repos/a/r/contents/"):])
+    fields = {a.split("=", 1)[0]: a.split("=", 1)[1] for a in args if a[:1] not in "-X" and "=" in a and a != "-f"}
+    if "-X" in args:
+        store[name] = base64.b64decode(fields["content"]).decode()
+        json.dump(store, open(store_file, "w"), ensure_ascii=False)
+        with open(os.environ["TEST_GH_PUTS"], "a") as puts:
+            puts.write(json.dumps([name, fields], ensure_ascii=False) + "\n")
+    elif name in store:
+        body = store[name].encode()
+        content = base64.b64encode(body).decode()
+        print(content if "--jq" in args else json.dumps({"content": content, "sha": hashlib.sha1(body).hexdigest()}))
+    else:
+        sys.exit("gh: Not Found (HTTP 404)")
+else:
+    sys.exit("unexpected gh call: " + repr(args))
+'''
 
-def run_onboarding(base, repo, cases, resume=""):
-    """用替身 gh 跑本地接入，返回 CompletedProcess；调用记录在 base/calls。"""
+
+def stubs(base, fake_gh):
     fake = base / "gh"
-    fake.write_text("#!/bin/bash\nprintf '%s\\n' \"$*\" >> \"$TEST_GH_LOG\"\ncase \"$*\" in\n"
-                    + cases + "\nesac\n")
+    fake.write_text(fake_gh)
     fake.chmod(0o755)
     sleep = base / "sleep"
     sleep.write_text("#!/bin/sh\nexit 0\n")
     sleep.chmod(0o755)
+
+
+def run_onboarding(base, repo, cases=HEALTHY_CASES, resume="", fake_gh=None, extra_env=None):
+    """用替身 gh 跑接入，返回 CompletedProcess；gh 调用记录在 base/calls。"""
+    stubs(base, fake_gh or ("#!/bin/bash\nprintf '%s\\n' \"$*\" >> \"$TEST_GH_LOG\"\ncase \"$*\" in\n"
+                            + cases + "\nesac\n"))
     return subprocess.run(
-        ["bash", str(SCRIPT), "a/r", "--local", str(repo)], capture_output=True, text=True,
+        ["bash", str(SCRIPT), "a/r", *(["--local", str(repo)] if repo else [])], capture_output=True, text=True,
         env={**os.environ, "PATH": f"{base}:{os.environ['PATH']}", "TEST_GH_LOG": str(base / "calls"),
-             "PM_RESUME": resume},
+             "PM_RESUME": resume, **(extra_env or {})},
     )
 
 
@@ -47,7 +90,7 @@ class TestOnboarding(unittest.TestCase):
             (repo / "AGENTS.md").write_text("Project #__PM_PROJECT__\n")
             (repo / "staged.txt").write_text("unrelated\n")
             subprocess.run([*git, "add", "staged.txt"], check=True)
-            result = run_onboarding(base, repo, HEALTHY_CASES)
+            result = run_onboarding(base, repo)
             self.assertEqual(result.returncode, 0, result.stderr)
             self.assertEqual((repo / "AGENTS.md").read_text(), "Project #13\n")
             calls = (base / "calls").read_text()
@@ -83,6 +126,26 @@ class TestOnboarding(unittest.TestCase):
             self.assertEqual(result.returncode, 0, result.stderr)
             self.assertEqual(result.stderr.count("WARN label「"), 5)
             self.assertIn("HTTP 403: Resource not accessible by integration", result.stderr)
+
+    def test_api_injection_writes_docs_via_onboarding_module(self):
+        """非本地模式：经 _onboarding.py inject 把规范写进仓库，替换旧编号小节并保留其后内容"""
+        with tempfile.TemporaryDirectory() as path:
+            base = pathlib.Path(path)
+            store = base / "store.json"
+            store.write_text(json.dumps({"CLAUDE.md": "# 项目说明\n\n## 项目管理（devledger）\n旧规范\n\n## 其他规范\n"},
+                                        ensure_ascii=False))
+            result = run_onboarding(base, None, resume="13", fake_gh=FAKE_GH_PY,
+                                    extra_env={"TEST_GH_STORE": str(store), "TEST_GH_PUTS": str(base / "puts")})
+            self.assertEqual(result.returncode, 0, result.stderr)
+            files = json.loads(store.read_text(encoding="utf-8"))
+            self.assertIn("`#13`", files["CLAUDE.md"])
+            self.assertNotIn("`#12`", files["CLAUDE.md"])
+            self.assertTrue(files["CLAUDE.md"].endswith("## 其他规范\n"))
+            self.assertTrue(files["AGENTS.md"].startswith("# AGENTS.md\n"))
+            self.assertNotIn("__PM_PROJECT__", "".join(files.values()))
+            puts = [json.loads(line) for line in (base / "puts").read_text(encoding="utf-8").splitlines()]
+            self.assertEqual([name for name, _ in puts], ["CLAUDE.md", "AGENTS.md", ".github/ISSUE_TEMPLATE/需求.md"])
+            self.assertTrue(all("Project #13" in fields["message"] for _, fields in puts))
 
 
 if __name__ == "__main__":
