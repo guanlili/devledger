@@ -92,14 +92,30 @@ def pending_fields(current, expected):
     }
 
 
-def complete(project, issue, url, expected):
+def resolve_hours(current, add_hours):
+    """阶段性记账：目标工时 = 看板现有工时 + 本次新增。返回 (目标工时, 写入前的续跑提示)。"""
+    booked = Decimal(str((current or {}).get("hours") or 0)).normalize()
+    target = (booked + add_hours).normalize()
+    return target, (f"当前 {format(booked, 'f')}h + 新增 {format(add_hours.normalize(), 'f')}h = "
+                    f"目标 {format(target, 'f')}h；若中途中断续跑，请改用 `--hours {format(target, 'f')}` 避免重复累加")
+
+
+def complete(project, issue, url, expected, *, add_hours=None, keep_open=False):
     board_args = [str(project), "--owner", "@me", "--url", url]
     state, current = read_state(project, issue)
+    if add_hours is not None:
+        # 累加不幂等：任何写入之前先给出目标工时，中断后可改用 --hours 续跑
+        target, hint = resolve_hours(current, add_hours)
+        print(hint, flush=True)
+        expected["hours"] = format(target, "f")
     if current is None:
         gh(["project", "item-add", *board_args], pace=1)
         state, current = read_state(project, issue)
         if current is None:
             raise RuntimeError("暂未读到入板条目，请稍后续跑")
+    if add_hours is not None and current.get("start"):
+        # 跨会话复用同一 issue：开始日期取较早者
+        expected["start"] = min(expected["start"], current["start"])
 
     changes = pending_fields(current, expected)
     for key, value in changes.items():
@@ -112,6 +128,8 @@ def complete(project, issue, url, expected):
         if remaining:
             raise RuntimeError("读回仍有差异：" + "、".join(FIELDS[key][0] for key in remaining))
 
+    if keep_open:
+        return
     if state != "CLOSED":
         gh(["issue", "close", url])
         state, current = read_state(project, issue)
@@ -126,16 +144,20 @@ def main():
     parser.add_argument("--type", dest="kind", required=True, choices=["需求", "缺陷", "优化", "交付线", "文档"])
     parser.add_argument("--source", required=True, choices=["甲方", "内部"])
     parser.add_argument("--requester", help="需求人，省略时保留现有值")
-    parser.add_argument("--hours", required=True, help="非负的人类等价工时")
+    hours = parser.add_mutually_exclusive_group(required=True)
+    hours.add_argument("--hours", help="非负的人类等价工时，覆盖看板现有值")
+    hours.add_argument("--add-hours", dest="add_hours", help="本次新增工时，累加到看板现有工时上（阶段性记账）")
     parser.add_argument("--start", required=True, help="YYYY-MM-DD")
     parser.add_argument("--end", required=True, help="YYYY-MM-DD")
+    parser.add_argument("--keep-open", action="store_true", help="阶段性记账：Status 设为「开发中」且不关闭 issue")
     args = parser.parse_args()
     match = re.fullmatch(r"https://github\.com/([\w.-]+)/([\w.-]+)/issues/([1-9]\d*)/?", args.issue)
     if not match or args.project < 1:
         parser.error("请提供有效的 GitHub issue URL 和正整数 Project 编号")
     try:
-        hours = Decimal(args.hours)
-        if not hours.is_finite() or hours < 0:
+        hours = Decimal(args.hours) if args.hours is not None else None
+        add_hours = Decimal(args.add_hours) if args.add_hours is not None else None
+        if any(value is not None and (not value.is_finite() or value < 0) for value in (hours, add_hours)):
             raise ValueError
         start, end = date.fromisoformat(args.start), date.fromisoformat(args.end)
         if start.isoformat() != args.start or end.isoformat() != args.end or start > end:
@@ -143,12 +165,13 @@ def main():
     except (InvalidOperation, ValueError):
         parser.error("工时必须为非负有限数字，日期须为 YYYY-MM-DD，且开始不晚于结束")
     expected = {key: getattr(args, key) for key in FIELDS if key != "status" and getattr(args, key) is not None}
-    expected["status"] = "已完成"
+    expected["status"] = "开发中" if args.keep_open else "已完成"
     try:
-        complete(args.project, match.groups(), args.issue.rstrip("/"), expected)
+        complete(args.project, match.groups(), args.issue.rstrip("/"), expected,
+                 add_hours=add_hours, keep_open=args.keep_open)
     except (RuntimeError, ValueError) as exc:
         sys.exit(f"记账未确认完成：{exc}\n请用同一 issue URL 和参数续跑：{args.issue}")
-    print(f"记账完成，已读回确认：{args.issue}")
+    print(("阶段性记账完成，issue 保持打开：" if args.keep_open else "记账完成，已读回确认：") + args.issue)
 
 
 if __name__ == "__main__":
