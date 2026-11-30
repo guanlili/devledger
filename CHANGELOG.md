@@ -7,7 +7,7 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/); ve
 ### Added
 
 - `bookkeep.py` 支持阶段性记账：`--keep-open` 把 Status 设为「开发中」且不关闭 issue；`--add-hours` 在看板现有工时上累加，开始日期取较早者，并在写入前打印目标工时与续跑提示（#38）。
-- 新增只读检查脚本 `scripts/check-unbooked.py`：列出 commit 标题里没有 `(#编号)` 的非 merge 提交，默认仅提醒，`--strict` 时返回非 0。附 Claude Code Stop hook 与 git pre-push 的可选接入示例（#39）。
+- 新增只读检查脚本 `scripts/check-unbooked.py`：列出 commit 标题里没有 `(#编号)` 的非 merge 提交，默认仅提醒，`--strict` 时返回非 0；范围默认取尚未推送的提交，可用 `--base <ref>` 或 `--since <时间>` 指定。附 Claude Code Stop hook 与 git pre-push 的可选接入示例（#39）。
 
 ### Changed
 
