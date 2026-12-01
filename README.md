@@ -69,6 +69,8 @@ python3 ~/.agents/skills/devledger/scripts/export-timesheet.py --project 123 --c
 
 Replace `123` with your Project number. `--customer` filters to client-requested items. If hours are missing, the workbook lists the affected issues and labels the total as recorded hours only.
 
+Worried a session might end without bookkeeping? `scripts/check-unbooked.py` lists commits whose subject carries no `(#N)` issue reference. It is a read-only local `git log` check — a reminder by default, and `--strict` makes it return non-zero for hooks and CI.
+
 ## How it works
 
 **Architecture** — repos hold docs, the skill holds actions, Projects hold data; the tool never ships into your delivery repo:
@@ -112,6 +114,7 @@ Requires `gh` with Project access, Git, Bash 3.2+, and Python 3. Onboarding requ
 - [SKILL.md](SKILL.md) — agent entry point (decision tree + per-scenario commands)
 - [references/pitfalls.md](references/pitfalls.md) — gh/GitHub API pitfalls from real usage
 - [references/methodology.md](references/methodology.md) — principles, data model, migration patterns
+- [references/hooks.md](references/hooks.md) — optional hard reminders for unbooked work: a Claude Code Stop hook and a git pre-push hook around `scripts/check-unbooked.py`
 - [README.zh-CN.md](README.zh-CN.md) — full documentation in Chinese
 
 ## Support

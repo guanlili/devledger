@@ -3,8 +3,10 @@ import contextlib
 import hashlib
 import importlib.util
 import io
+import json
 import pathlib
 import runpy
+import subprocess
 import sys
 import unittest
 from unittest.mock import Mock, patch
@@ -80,6 +82,54 @@ class TestOnboardingWrites(unittest.TestCase):
                 onboarding.put_file("a/r", "AGENTS.md", "new", "message", "old", "original-sha")
         api.assert_called_once()
         self.assertEqual(api.call_args.args[2]["sha"], "original-sha")
+
+
+class TestOnboardingGhCalls(unittest.TestCase):
+    """_onboarding 经 _common.run 调用 gh api：GET 走限流退避重试，PUT 不自动重试，404/409/422 原样返回。"""
+
+    def setUp(self):
+        sleep = patch("time.sleep")  # 同时覆盖 _common 与旧实现里的退避睡眠
+        sleep.start()
+        self.addCleanup(sleep.stop)
+
+    @patch.object(_common.subprocess, "run")
+    def test_put_is_not_retried(self, invoke):
+        """写入遇到连接错误后结果不确定：不自动重试，由调用方读回再决定"""
+        invoke.return_value = subprocess.CompletedProcess(
+            [], 1, "", "gh: Post \"https://api.github.com/...\": connection reset by peer")
+        rc, _, err = onboarding.gh_api("repos/a/r/contents/CLAUDE.md", "PUT", {"message": "m", "content": "aGVsbG8="})
+        self.assertEqual((rc, err), (1, "gh: Post \"https://api.github.com/...\": connection reset by peer"))
+        invoke.assert_called_once()
+        self.assertEqual(invoke.call_args.args[0][:6],
+                         ["gh", "api", "--include", "repos/a/r/contents/CLAUDE.md", "-X", "PUT"])
+
+    @patch.object(_common.subprocess, "run")
+    def test_get_is_retried_on_connection_errors(self, invoke):
+        body = json.dumps({"content": "aGVsbG8=", "sha": "s1"})
+        invoke.side_effect = [
+            subprocess.CompletedProcess([], 1, "", "gh: dial tcp: connection refused"),
+            subprocess.CompletedProcess([], 0, "HTTP/2.0 200 OK\nContent-Type: application/json\n\n" + body, ""),
+        ]
+        self.assertEqual(onboarding.read_file("a/r", "CLAUDE.md"), ("hello", "s1"))
+        self.assertEqual(invoke.call_count, 2)
+
+    @patch.object(_common.subprocess, "run")
+    def test_client_errors_are_returned_as_is_without_retry(self, invoke):
+        for status in (404, 409, 422):
+            with self.subTest(status=status):
+                invoke.reset_mock()
+                invoke.return_value = subprocess.CompletedProcess([], 1, "", f"gh: Something (HTTP {status})")
+                self.assertEqual(onboarding.gh_api("repos/a/r/contents/x"), (1, "", f"gh: Something (HTTP {status})"))
+                invoke.assert_called_once()
+
+    @patch.object(_common.subprocess, "run")
+    def test_remote_doc_reads_json_so_rate_limit_headers_stay_visible(self, invoke):
+        """lookup 读文档也走 gh api 的 JSON 形式：--jq 会丢掉响应头，限流退避就无从判断"""
+        invoke.return_value = subprocess.CompletedProcess(
+            [], 0, "HTTP/2.0 200 OK\n\n" + json.dumps({"content": "aGVsbG8=", "sha": "s1"}), "")
+        self.assertEqual(onboarding.remote_doc("a/r", "CLAUDE.md"), "hello")
+        self.assertNotIn("--jq", invoke.call_args.args[0])
+        self.assertEqual(invoke.call_args.args[0][:3], ["gh", "api", "--include"])
 
 
 class TestMergeSection(unittest.TestCase):

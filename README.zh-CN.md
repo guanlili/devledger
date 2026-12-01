@@ -77,6 +77,8 @@ python3 ~/.agents/skills/devledger/scripts/export-timesheet.py --project 123 --c
 
 把 `123` 换成实际 Project 编号。`--customer` 仅导出甲方来源条目。有未填工时的条目时，验收表会列出对应 issue，并注明合计只包含已填工时。
 
+担心会话结束时漏记账？`scripts/check-unbooked.py` 只读本机 `git log`，列出标题里没有 `(#N)` 的提交：默认仅提醒，加 `--strict` 时返回非 0，可用于 pre-push 或 CI。Claude Code Stop hook 与 git pre-push 的可选接法见 [references/hooks.md](references/hooks.md)。
+
 | 路径 | 用途 |
 |---|---|
 | `SKILL.md` | **Agent 执行入口**：决策树 + 场景命令 |
@@ -86,9 +88,11 @@ python3 ~/.agents/skills/devledger/scripts/export-timesheet.py --project 123 --c
 | `scripts/export-timesheet.py` | 验收 xlsx（动态列，甲方版 `--customer`） |
 | `scripts/fill-field.py` | 批量字段填充（读回验证内置，幂等重跑） |
 | `scripts/reconcile.py` | 字段对账（读回→diff→补写循环；`--from-labels` 重建） |
+| `scripts/check-unbooked.py` | 只读防漏提醒：列出标题里没有 `(#N)` 的提交（默认仅提醒，`--strict` 阻断） |
 | `scripts/install.sh` | 幂等安装自检 |
 | `references/pitfalls.md` | 实测避坑指南（执行 API 前必读） |
 | `references/methodology.md` | 方法论：原则/数据模型/原生取舍/历史迁移 |
+| `references/hooks.md` | 可选：Claude Code Stop hook 与 git pre-push 的接入示例 |
 | `references/data/*.json` | 账本格式示例（`example-ledger.json`，reconcile 用）；各项目账本真值存于本地私有目录，不入库 |
 
 ## 已接入项目

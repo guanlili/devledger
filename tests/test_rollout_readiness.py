@@ -63,6 +63,13 @@ class TestOpenSourceHygiene(unittest.TestCase):
         version = next(line for line in SKILL.splitlines() if "version:" in line).split('"')[1]
         self.assertIn(f"Now (v{version.rsplit('.', 1)[0]}.x)", (ROOT / "ROADMAP.md").read_text(encoding="utf-8"))
 
+    def test_contributing_source_matches_the_ledger_enum(self):
+        """来源 只有 甲方 / 内部（见 bookkeep.py 的 choices）：贡献指南不得写一个记账时填不了的「社区」来源"""
+        contributing = (ROOT / "CONTRIBUTING.md").read_text(encoding="utf-8")
+        self.assertNotIn("社区", contributing)
+        self.assertIn("`内部`", contributing)
+        self.assertIn("--requester", contributing)
+
 
 class TestRolloutReadiness(unittest.TestCase):
     def test_skill_doc_six_field_era(self):

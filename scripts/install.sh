@@ -35,11 +35,24 @@ for dep in jq python3; do
   command -v "${dep}" >/dev/null 2>&1 || { say "缺少接入依赖：${dep}，安装后重跑"; exit 1; }
 done
 gh auth status >/dev/null 2>&1 || { say "未登录 GitHub：gh auth login（浏览器确认一次），再重跑"; exit 1; }
+# scopes 行形如「scopes: 'gist', 'read:project', 'repo'」：按逗号/换行拆开，去掉引号和空格后逐个精确比对。
+# 不能用 *project* 通配——read:project 也含 project，却只有读权限。
 SCOPES=$(gh auth status 2>&1 | grep -o "scopes:.*" || true)
-case "${SCOPES}" in
-  *project*) say "gh 权限就绪" ;;
-  *) say "补 project 权限（浏览器确认一次）"; gh auth refresh -h github.com -s project,read:project || true ;;
-esac
+HAS_PROJECT=0
+IFS=$',\n\t'
+# shellcheck disable=SC2086  # 这里需要按 IFS 分词
+for token in ${SCOPES}; do
+  token="${token#scopes:}"
+  token="${token//\'/}"
+  token="${token// /}"
+  if [ "${token}" = "project" ]; then HAS_PROJECT=1; fi
+done
+unset IFS
+if [ "${HAS_PROJECT}" -eq 1 ]; then
+  say "gh 权限就绪"
+else
+  say "补 project 权限（浏览器确认一次）"; gh auth refresh -h github.com -s project,read:project || true
+fi
 python3 -c "import openpyxl" >/dev/null 2>&1 && say "openpyxl 就绪" || say "提示：导出验收表需 pip3 install --user openpyxl（记账不受影响）"
 
 cat <<EOF
