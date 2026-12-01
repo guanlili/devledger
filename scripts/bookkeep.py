@@ -172,6 +172,10 @@ def main():
         complete(args.project, match.groups(), args.issue.rstrip("/"), expected,
                  add_hours=add_hours, keep_open=args.keep_open)
     except (RuntimeError, ValueError) as exc:
+        if add_hours is not None and expected.get("hours") is not None:
+            # 目标工时已算出并在写入前打印（complete 把它写回 expected["hours"]）：
+            # 其后任何失败都不能原样重跑，否则会重复累加；--hours <目标值> 是幂等的
+            sys.exit(f"记账未确认完成：{exc}\n工时可能已累加，请改用 --hours {expected['hours']} 续跑（其余参数不变）：{args.issue}")
         sys.exit(f"记账未确认完成：{exc}\n请用同一 issue URL 和参数续跑：{args.issue}")
     print(("阶段性记账完成，issue 保持打开：" if args.keep_open else "记账完成，已读回确认：") + args.issue)
 

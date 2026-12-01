@@ -17,6 +17,7 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/); ve
 
 ### Fixed
 
+- `bookkeep.py --add-hours` 写入途中失败时，续跑提示改为写入前算出的目标 `--hours` 值。此前仍提示「用同一参数续跑」，照做会把工时重复累加（#38）。
 - `demo.sh` 与 `install.sh` 末尾的 here-document 补上结束标记。此前 ShellCheck 一直对其报 error，只是被非阻塞配置显示为通过；`bash -n` 不检查这种情况（#37）。
 - GitHub 响应解析兼容 `\r\n` 行尾和代理前置的 `Connection established` 响应头，正文不再混入响应头，限流判断取真实响应的状态码（#35）。
 - 记账的只读查询按限流退避重试，写操作保持单次。验收导出和对账读不到 Project 时给出明确提示；导出自动创建输出目录，不再改动调用方的条目顺序（#35）。

@@ -203,5 +203,41 @@ class TestArguments(unittest.TestCase):
         self.assertEqual(done.call_args.args[3]["hours"], "8")
 
 
+class TestFailureGuidance(unittest.TestCase):
+    """写入中途失败时的续跑提示：目标工时一旦算出，就不能再让人原样重跑（会重复累加）。"""
+
+    def run_failing(self, *extra, read, write):
+        with patch.dict(NS["main"].__globals__, {"read_state": read, "gh": write}), \
+             patch.object(sys, "argv", ["bookkeep.py", *ARGS, *extra]), \
+             contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+            with self.assertRaises(SystemExit) as stop:
+                NS["main"]()
+        return str(stop.exception.code)
+
+    def test_add_hours_failure_after_the_hint_names_the_target_hours(self):
+        read = Mock(side_effect=[("OPEN", {"hours": 4})])
+        write = Mock(side_effect=RuntimeError("gh 退出码 1"))
+        message = self.run_failing("--add-hours", "2", read=read, write=write)
+        self.assertIn("--hours 6", message)
+        self.assertIn("工时可能已累加", message)
+        self.assertNotIn("请用同一 issue URL 和参数续跑", message)
+
+    def test_add_hours_failure_before_the_hint_allows_identical_rerun(self):
+        """还没读回看板就失败：什么都没写，原参数重跑是安全的"""
+        read = Mock(side_effect=RuntimeError("gh 退出码 1"))
+        write = Mock()
+        message = self.run_failing("--add-hours", "2", read=read, write=write)
+        self.assertIn("请用同一 issue URL 和参数续跑", message)
+        self.assertNotIn("--hours", message)
+        write.assert_not_called()
+
+    def test_plain_hours_failure_keeps_identical_rerun(self):
+        read = Mock(side_effect=[("OPEN", {"hours": 4})])
+        write = Mock(side_effect=RuntimeError("gh 退出码 1"))
+        message = self.run_failing("--hours", "9", read=read, write=write)
+        self.assertIn("请用同一 issue URL 和参数续跑", message)
+        self.assertNotIn("工时可能已累加", message)
+
+
 if __name__ == "__main__":
     unittest.main()
