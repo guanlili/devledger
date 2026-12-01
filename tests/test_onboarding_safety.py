@@ -4,11 +4,13 @@ import os
 import pathlib
 import shutil
 import subprocess
+import sys
 import tempfile
 import unittest
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 SCRIPT = ROOT / "scripts" / "new-project.sh"
+ONBOARDING = ROOT / "scripts" / "_onboarding.py"
 
 HEALTHY_CASES = """  *'projectV2(number: 13) { id url }'*) echo '{"id":"PVT_existing","url":"https://github.com/users/a/projects/13"}' ;;
   *'fields(first: 50)'*) echo PVT_field ;;
@@ -22,6 +24,10 @@ import base64, hashlib, json, os, sys, urllib.parse
 args = sys.argv[1:]
 with open(os.environ["TEST_GH_LOG"], "a") as log:
     log.write(json.dumps(args, ensure_ascii=False) + "\n")
+# _common.run 会给 gh api 加 --include：像真 gh 一样在正文前打印状态行
+include = args[:2] == ["api", "--include"]
+args = [a for a in args if a != "--include"]
+status = "HTTP/2.0 201 Created\n\n" if include else ""
 if args[:2] == ["api", "graphql"]:
     query = args[args.index("-f") + 1]
     if "projectV2(number: 13) { id url }" in query:
@@ -44,10 +50,11 @@ elif args[:1] == ["api"] and args[1].startswith("repos/a/r/contents/"):
         json.dump(store, open(store_file, "w"), ensure_ascii=False)
         with open(os.environ["TEST_GH_PUTS"], "a") as puts:
             puts.write(json.dumps([name, fields], ensure_ascii=False) + "\n")
+        print(status + "{}")
     elif name in store:
         body = store[name].encode()
         content = base64.b64encode(body).decode()
-        print(content if "--jq" in args else json.dumps({"content": content, "sha": hashlib.sha1(body).hexdigest()}))
+        print(status + (content if "--jq" in args else json.dumps({"content": content, "sha": hashlib.sha1(body).hexdigest()})))
     else:
         sys.exit("gh: Not Found (HTTP 404)")
 else:
@@ -146,6 +153,14 @@ class TestOnboarding(unittest.TestCase):
             puts = [json.loads(line) for line in (base / "puts").read_text(encoding="utf-8").splitlines()]
             self.assertEqual([name for name, _ in puts], ["CLAUDE.md", "AGENTS.md", ".github/ISSUE_TEMPLATE/需求.md"])
             self.assertTrue(all("Project #13" in fields["message"] for _, fields in puts))
+
+
+class TestOnboardingCli(unittest.TestCase):
+    def test_no_arguments_prints_usage_instead_of_a_traceback(self):
+        result = subprocess.run([sys.executable, str(ONBOARDING)], capture_output=True, text=True)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("用法", result.stderr)
+        self.assertNotIn("Traceback", result.stderr)
 
 
 if __name__ == "__main__":

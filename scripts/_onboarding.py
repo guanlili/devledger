@@ -11,9 +11,10 @@ import json
 import re
 import subprocess
 import sys
-import time
 from pathlib import Path
 from urllib.parse import quote
+
+from _common import run
 
 DOCS = ("CLAUDE.md", "AGENTS.md")
 TEMPLATE = ".github/ISSUE_TEMPLATE/需求.md"
@@ -24,30 +25,22 @@ AGENTS_MARKER = "## 项目管理记账（devledger"
 
 
 def gh_api(path, method="GET", fields=None):
-    """调用 gh api。404/409/422 原样返回交调用方判断，其余失败按网络抖动重试。"""
+    """经 _common.run 调用 gh api，返回 (退出码, 正文, stderr)。
+
+    GET 复用限流退避重试；PUT 不自动重试（retries=1），结果不确定时由调用方读回再决定。
+    404/409/422 不是可重试的错误，_common.run 原样返回交调用方判断。
+    """
     cmd = ["gh", "api", path]
     if method != "GET":
         cmd += ["-X", method]
     for key, value in (fields or {}).items():
         cmd += ["-f", f"{key}={value}"]
-    for attempt in range(4):
-        result = subprocess.run(cmd, capture_output=True, text=True)
-        if result.returncode == 0 or any(f"HTTP {status}" in result.stderr for status in (404, 409, 422)):
-            return result.returncode, result.stdout, result.stderr
-        time.sleep(10 * (attempt + 1))  # 网络抖动重试
-    return result.returncode, result.stdout, result.stderr
+    return run(cmd, retries=1 if method != "GET" else 5)
 
 
 def remote_doc(repo, path):
-    result = subprocess.run(
-        ["gh", "api", f"repos/{repo}/contents/{path}", "--jq", ".content"],
-        capture_output=True, text=True,
-    )
-    if result.returncode == 0:
-        return base64.b64decode(result.stdout).decode("utf-8")
-    if "HTTP 404" in result.stderr:
-        return ""
-    raise SystemExit(f"无法读取 {path}：{result.stderr.strip()}")
+    """读取仓库文件正文，不存在时返回空串。与 inject 共用 read_file：走 JSON 形式，响应头留给 _common.run 判断限流。"""
+    return read_file(repo, path)[0]
 
 
 def recorded_project(repo, directory):
@@ -161,7 +154,8 @@ def inject(repo, num, url, title, pmdir):
 
 
 if __name__ == "__main__":
-    action, *rest = sys.argv[1:]
+    action = sys.argv[1] if len(sys.argv) > 1 else ""
+    rest = sys.argv[2:]
     if action == "lookup":
         print(recorded_project(*rest))
     elif action == "activate":

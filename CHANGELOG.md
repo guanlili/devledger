@@ -11,12 +11,15 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/); ve
 
 ### Changed
 
+- `_onboarding.py` 的 GitHub 调用统一经 `_common.run()`：读取复用限流退避重试，写入不自动重试，404 / 409 / 422 原样返回（#48）。
 - Project 读取统一到 `_common.read_project`：验收导出、对账和批量填字段共用同一分页查询（`fieldValues(first: 30)`）与字段提取，判空和限流退避一致。看板字段名以 `_common` 的常量单点维护，记账、导出、对账不再各自手写字面量（#37）。
 - `new-project.sh` 的仓库规范注入逻辑迁入 `scripts/_onboarding.py`（`inject` 子命令），Shell 脚本不再内嵌 Python（#37）。
 - CI 的 ShellCheck 改为阻塞检查（#37）。
 
 ### Fixed
 
+- `install.sh` 的权限自检按完整 scope 名匹配。此前用 `*project*` 通配，只有 `read:project` 的只读授权也会被判为「权限就绪」（#48）。
+- `_onboarding.py` 不带参数运行时显示用法，不再抛出 Traceback（#48）。
 - `bookkeep.py --add-hours` 写入途中失败时，续跑提示改为写入前算出的目标 `--hours` 值。此前仍提示「用同一参数续跑」，照做会把工时重复累加（#38）。
 - `demo.sh` 与 `install.sh` 末尾的 here-document 补上结束标记。此前 ShellCheck 一直对其报 error，只是被非阻塞配置显示为通过；`bash -n` 不检查这种情况（#37）。
 - GitHub 响应解析兼容 `\r\n` 行尾和代理前置的 `Connection established` 响应头，正文不再混入响应头，限流判断取真实响应的状态码（#35）。
@@ -25,6 +28,7 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/); ve
 
 ### Documentation
 
+- 中英文 README 补充只读防漏提醒脚本 `scripts/check-unbooked.py` 与 `references/hooks.md` 的说明；`CONTRIBUTING.md` 的社区贡献记账口径与 `来源` 枚举对齐（记为 `内部`，贡献者记在 `需求人`）（#48）。
 - 注入用 issue 模板不再硬编码默认指派人；脚本示例与文档中的真实人名、内部项目名和私有仓库时期的提示已清理。`SKILL.md` 克隆命令统一为 HTTPS，`ROADMAP.md` 阶段标注与当前版本对齐（#36）。
 
 ## [1.5.0] - 2026-11-12

@@ -268,6 +268,13 @@ class TestHookDocs(unittest.TestCase):
         self.assertIn("check-unbooked.py", doc)
         self.assertIn("--since", doc, "范围说明应列出 --since")
         self.assertIn("--since", SCRIPT.read_text(encoding="utf-8"), "用法说明应列出 --since")
+
+    def test_readmes_list_the_script_and_the_hook_guide(self):
+        """中英文 README 都要能让用户发现这个脚本和可选的 Hook 接法"""
+        for name in ("README.md", "README.zh-CN.md"):
+            text = (ROOT / name).read_text(encoding="utf-8")
+            self.assertIn("scripts/check-unbooked.py", text, name)
+            self.assertIn("references/hooks.md", text, name)
         skill = (ROOT / "SKILL.md").read_text(encoding="utf-8")
         self.assertIn("](references/hooks.md)", skill)
 

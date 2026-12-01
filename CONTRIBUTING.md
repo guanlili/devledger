@@ -26,7 +26,7 @@ python3 -m unittest discover -s tests    # all green before you start
 
 ## Ledger note
 
-Maintainers bookkeep all merged work in the [project ledger](https://github.com/users/guanlili/projects/13) (hours tracked automatically — external contributors don't need ledger access). Community contributions are recorded with source `社区`.
+Maintainers bookkeep all merged work in the [project ledger](https://github.com/users/guanlili/projects/13) (hours tracked automatically — external contributors don't need ledger access). The ledger's 来源 (source) field has only two values, `甲方` (client) and `内部` (internal), so community contributions are booked as source `内部` with the contributor's handle in the 需求人 field (`bookkeep.py … --requester @you`).
 
 ## How decisions are made
 
@@ -34,4 +34,4 @@ Lightweight governance: maintainer decides after public discussion — open an i
 
 ## Credit
 
-Merged community PRs get: authorship on the squash commit, a `Thanks @you` line in [CHANGELOG.md](CHANGELOG.md) / release notes, and a ledger entry (source `社区`) so the project's history shows who built what.
+Merged community PRs get: authorship on the squash commit, a `Thanks @you` line in [CHANGELOG.md](CHANGELOG.md) / release notes, and a ledger entry (source `内部`, 需求人 `@you`) so the project's history shows who built what.
