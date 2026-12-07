@@ -99,7 +99,7 @@ python3 ~/.agents/skills/devledger/scripts/export-timesheet.py --project 123 --c
 
 已在多个交付项目上实战运行（内部私有仓库）；接入你的第一个项目只需一条命令。
 
-**Dogfooding**: devledger's own development is tracked by devledger — [see our live ledger](https://github.com/users/guanlili/projects/13). 本项目自身的开发账本就用 devledger 记（点开即真实数据）。
+**狗粮自用（Dogfooding）**：本项目自身的开发账本就用 devledger 记，点开即真实数据 — [查看实时看板](https://github.com/users/guanlili/projects/13)。
 
 ## 为「一人舰队」（1+N 模式）而生
 

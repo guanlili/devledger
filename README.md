@@ -69,7 +69,7 @@ python3 ~/.agents/skills/devledger/scripts/export-timesheet.py --project 123 --c
 
 Replace `123` with your Project number. `--customer` filters to client-requested items. If hours are missing, the workbook lists the affected issues and labels the total as recorded hours only.
 
-Worried a session might end without bookkeeping? `scripts/check-unbooked.py` lists commits whose subject carries no `(#N)` issue reference. It is a read-only local `git log` check — a reminder by default, and `--strict` makes it return non-zero for hooks and CI.
+Worried a session might end without bookkeeping? `scripts/check-unbooked.py` lists commits whose subject carries no `(#N)` issue reference. It is a read-only local `git log` check — a reminder by default, and `--strict` makes it return non-zero for hooks and CI. See [references/hooks.md](references/hooks.md) for Claude Code Stop hook and git `pre-push` examples.
 
 ## How it works
 
@@ -121,7 +121,7 @@ Requires `gh` with Project access, Git, Bash 3.2+, and Python 3. Onboarding requ
 
 - 🐛 Bugs: [open an issue](https://github.com/guanlili/devledger/issues/new?template=bug_report.md)
 - 💡 Ideas: [feature request](https://github.com/guanlili/devledger/issues/new?template=feature_request.md)
-- 💬 Q&A / usage: [GitHub Discussions](https://github.com/guanlili/devledger/discussions)（中英文均可）
+- 💬 Q&A / usage: [GitHub Discussions](https://github.com/guanlili/devledger/discussions) (English or Chinese)
 - 🔒 Security: see [SECURITY.md](SECURITY.md)
 
 ## License

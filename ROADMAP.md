@@ -11,7 +11,7 @@
 
 Every feature decision is tested against these laws.
 
-## Now (v1.5.x): wait for the first stranger
+## Now (v1.6.x): wait for the first stranger
 
 Nothing to build — infrastructure is complete. The task is visibility: awesome-claude-skills / Agent Skills directories / V2EX / r/github / X. The pitch writes itself: *the tool that keeps its own construction ledger with itself*.
 
