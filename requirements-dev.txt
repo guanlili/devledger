@@ -1,0 +1,2 @@
+# Optional dependency for xlsx export and xlsx unit tests
+openpyxl>=3.1

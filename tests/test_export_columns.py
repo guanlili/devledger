@@ -18,12 +18,16 @@ import _common  # noqa: E402
 from _gh_fixtures import node, page  # noqa: E402
 
 
+_HAS_OPENPYXL = importlib.util.find_spec("openpyxl") is not None
+
+
 def make_row(**kw):
     base = {c: "" for c in ORIGINAL_COLUMNS}
     base.update(kw)
     return base
 
 
+@unittest.skipUnless(_HAS_OPENPYXL, "openpyxl not installed")
 class TestDynamicColumns(unittest.TestCase):
     def test_rounds_dropped_when_all_empty(self):
         wb = et.build_sheet([make_row(需求名称="a", **{"工时(h)": 4})], "T", "s")
@@ -46,6 +50,7 @@ class TestDynamicColumns(unittest.TestCase):
         self.assertEqual(last[hours_idx], 10)
 
 
+@unittest.skipUnless(_HAS_OPENPYXL, "openpyxl not installed")
 class TestExportValidation(unittest.TestCase):
     def test_blank_hours_are_reported_and_zero_is_valid(self):
         rows = [make_row(需求名称="空工时"), make_row(需求名称="零工时", **{"工时(h)": 0})]
@@ -85,6 +90,7 @@ class TestExportRobustness(unittest.TestCase):
                          ["issue 7", "开发中", "需求", 2.5, "2026-11-30"])
         self.assertEqual(reply.call_args.kwargs["retries"], 5)
 
+    @unittest.skipUnless(_HAS_OPENPYXL, "openpyxl not installed")
     def test_output_parent_directory_is_created(self):
         """-o 指向不存在的父目录时自动创建并成功导出"""
         with tempfile.TemporaryDirectory() as path:
@@ -96,6 +102,7 @@ class TestExportRobustness(unittest.TestCase):
                 et.main()
             self.assertTrue(target.is_file())
 
+    @unittest.skipUnless(_HAS_OPENPYXL, "openpyxl not installed")
     def test_build_sheet_does_not_reorder_caller_rows(self):
         """表内按开始日期排序，但不得原地改动调用方传入的列表"""
         rows = [make_row(需求名称="b", 开始="2026-11-02", **{"工时(h)": 4}),
@@ -103,6 +110,41 @@ class TestExportRobustness(unittest.TestCase):
         ws = et.build_sheet(rows, "T", "s")["验收汇总"]
         self.assertEqual([r["需求名称"] for r in rows], ["b", "a"])
         self.assertEqual([ws.cell(row=r, column=1).value for r in (6, 7)], ["a", "b"])
+
+
+class TestTextExports(unittest.TestCase):
+    def test_csv_export_drops_empty_round_and_preserves_caller_order(self):
+        rows = [make_row(需求名称="b", 开始="2026-11-02", **{"工时(h)": 4}),
+                make_row(需求名称="a", 开始="2026-11-01", **{"工时(h)": 6})]
+        out = et.build_csv(rows)
+        lines = out.strip().splitlines()
+        self.assertNotIn("交付轮次", lines[0])
+        self.assertTrue(lines[1].startswith("a,"))
+        self.assertEqual([r["需求名称"] for r in rows], ["b", "a"])
+
+    def test_markdown_export_renders_table_and_escapes_pipes(self):
+        rows = [make_row(需求名称="a | b", **{"工时(h)": 3}), make_row(需求名称="缺失")]
+        out = et.build_markdown(rows, "看板", "来源：全部")
+        self.assertIn("# 看板", out)
+        self.assertIn("a \\| b", out)
+        self.assertIn("**已填工时合计**：3h（共 2 条，缺失工时 1 条）", out)
+
+    def test_cli_csv_and_md_stdout_without_openpyxl(self):
+        fetch = Mock(return_value=("看板", [make_row(需求名称="a", **{"工时(h)": 4})]))
+        with tempfile.TemporaryDirectory() as path:
+            csv_path = pathlib.Path(path) / "sub" / "out.csv"
+            with patch.dict(et.main.__globals__, {"fetch_items": fetch}), \
+                 patch.object(sys, "argv", ["export-timesheet.py", "--project", "1", "--format", "csv", "-o", str(csv_path)]), \
+                 contextlib.redirect_stdout(io.StringIO()):
+                et.main()
+            self.assertTrue(csv_path.is_file())
+            self.assertIn("需求名称", csv_path.read_text(encoding="utf-8"))
+        buf = io.StringIO()
+        with patch.dict(et.main.__globals__, {"fetch_items": fetch}), \
+             patch.object(sys, "argv", ["export-timesheet.py", "--project", "1", "--format", "md", "-o", "-"]), \
+             contextlib.redirect_stdout(buf):
+            et.main()
+        self.assertIn("| 需求名称 |", buf.getvalue())
 
 
 if __name__ == "__main__":

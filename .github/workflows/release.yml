@@ -1,0 +1,37 @@
+name: Release
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify SKILL.md version matches tag
+        run: |
+          TAG_VER="${GITHUB_REF_NAME#v}"
+          SKILL_VER=$(awk '/^  version:/{gsub(/"/,""); print $2}' SKILL.md)
+          if [ "$TAG_VER" != "$SKILL_VER" ]; then
+            echo "Tag ($TAG_VER) does not match SKILL.md version ($SKILL_VER)" >&2
+            exit 1
+          fi
+      - name: Extract changelog notes
+        run: |
+          TAG_VER="${GITHUB_REF_NAME#v}"
+          python3 - "$TAG_VER" <<'PY' > release_notes.md
+          import re, sys, pathlib
+          ver = sys.argv[1]
+          text = pathlib.Path("CHANGELOG.md").read_text(encoding="utf-8")
+          m = re.search(rf"^## \[{re.escape(ver)}\][^\n]*\n(.*?)(?=^## \[|\Z)", text, re.M | re.S)
+          print(m.group(1).strip() if m else f"Release v{ver}")
+          PY
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          body_path: release_notes.md
+          generate_release_notes: true
